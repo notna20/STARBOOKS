@@ -1,11 +1,13 @@
+import { Routes, Route } from "react-router-dom";
+import RoleSelect from "./Pages/RoleSelect";
+import LoginForm from "./Pages/LoginForm";
 import "./App.css";
 
-function App() {
+export default function App() {
   return (
-    <div>
-      <h1>Hello, World!</h1>
-    </div>
+    <Routes>
+      <Route path="/" element={<RoleSelect />} />
+      <Route path="/login/:role" element={<LoginForm />} />
+    </Routes>
   );
 }
-
-export default App;
