@@ -14,7 +14,7 @@ export default function RoleSelect() {
     <main className="role-container">
       <div className="card-wrapper">
         <header className="header-section">
-          <div className="brand-badge">STARBOOK</div>
+          <div className="brand-badge">STARBOOKS</div>
           <h1 className="title">Welcome! Choose your role</h1>
           <p className="subtitle">
             Select whether you are logging in as a student or a teacher to
