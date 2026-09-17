@@ -1,9 +1,10 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 
 export default function LoginForm() {
   const { role } = useParams(); // 'student' or 'teacher'
   const isTeacher = role === "teacher";
+  const navigate = useNavigate(); // Added navigate hook
 
   const {
     register,
@@ -13,8 +14,9 @@ export default function LoginForm() {
 
   const onSubmit = (data) => {
     console.log(`Authenticating ${role}:`, data);
-    alert(`Signing in ${role.toUpperCase()} with ID: ${data.identifier}`);
-    // Next step: Call your backend API to verify credentials
+
+    // Redirects to the dashboard instead of showing an alert
+    navigate("/dashboard");
   };
 
   return (
@@ -74,7 +76,11 @@ export default function LoginForm() {
           <button
             type="submit"
             className="continue-btn"
-            style={{ width: "100%", marginTop: "1rem" }}
+            style={{
+              alignSelf: "center",
+              width: "max-content",
+              marginTop: "1rem",
+            }}
           >
             Log In to {isTeacher ? "Teacher Portal" : "Student Portal"}
           </button>

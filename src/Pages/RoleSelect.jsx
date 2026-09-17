@@ -2,17 +2,22 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function RoleSelect() {
+  // Track the active user selection ('student', 'teacher', or null if unselected)
   const [selectedRole, setSelectedRole] = useState(null);
+
+  // Hook for programmatic navigation between routes
   const navigate = useNavigate();
 
+  // Navigate to the role-specific login page once a valid role is chosen
   const handleContinue = () => {
-    if (!selectedRole) return;
+    if (!selectedRole) return; // Prevent navigation if no selection was made
     navigate(`/login/${selectedRole}`);
   };
 
   return (
     <main className="role-container">
       <div className="card-wrapper">
+        {/* Header: Branding and instructions */}
         <header className="header-section">
           <div className="brand-badge">STARBOOKS</div>
           <h1 className="title">Welcome! Choose your role</h1>
@@ -22,14 +27,16 @@ export default function RoleSelect() {
           </p>
         </header>
 
+        {/* Role Cards: Selectable options */}
         <div className="roles-grid">
-          {/* Student Option */}
+          {/* Student Role Card */}
           <button
             type="button"
             className={`role-card ${selectedRole === "student" ? "active" : ""}`}
             onClick={() => setSelectedRole("student")}
           >
             <div className="icon-circle">
+              {/* Graduation Cap Icon */}
               <svg
                 className="role-icon"
                 fill="none"
@@ -54,18 +61,20 @@ export default function RoleSelect() {
               Access coursework, view enrolled classes, and monitor your
               academic progress.
             </p>
+            {/* Visual selection status */}
             <span className="select-indicator">
               {selectedRole === "student" ? "Selected" : "Select"}
             </span>
           </button>
 
-          {/* Teacher Option */}
+          {/* Teacher Role Card */}
           <button
             type="button"
             className={`role-card ${selectedRole === "teacher" ? "active" : ""}`}
             onClick={() => setSelectedRole("teacher")}
           >
             <div className="icon-circle">
+              {/* Briefcase/Presentation Icon */}
               <svg
                 className="role-icon"
                 fill="none"
@@ -84,20 +93,22 @@ export default function RoleSelect() {
             <p className="role-description">
               Manage student rosters, post materials, and evaluate submissions.
             </p>
+            {/* Visual selection status */}
             <span className="select-indicator">
               {selectedRole === "teacher" ? "Selected" : "Select"}
             </span>
           </button>
         </div>
 
+        {/* Form Submission / Next Step */}
         <div className="action-area">
           <button
             type="button"
             className="continue-btn"
-            disabled={!selectedRole}
+            disabled={!selectedRole} // Stay disabled until a role is clicked
             onClick={handleContinue}
           >
-            Continue as{" "}
+            Continue as {/* Capitalize the role name for the button label */}
             {selectedRole
               ? selectedRole.charAt(0).toUpperCase() + selectedRole.slice(1)
               : "..."}
