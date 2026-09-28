@@ -3,7 +3,6 @@ import LoginForm from "./Pages/LoginForm";
 import StudentDashboard from "./Pages/studentdashboard";
 import AdminDashboard from "./Pages/AdminDashboard";
 import TeacherDashboard from "./Pages/TeacherDashboard";
-import "./App.css";
 
 export default function App() {
   return (

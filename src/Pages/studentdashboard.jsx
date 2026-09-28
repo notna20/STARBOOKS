@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import QuizzesAssignments from "../Components/QuizzesAssignments";
+import StudentLanding from "../Components/StudentLanding";
+import SubjectAnnouncements from "../Components/SubjectAnnouncements";
+import MessagingInterface from "../Components/MessagingInterface";
+import StudyBuddy from "../Components/StudyBuddy";
+import ModuleLibrary from "../Components/ModuleLibrary";
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("Home");
+  const [selectedSubject, setSelectedSubject] = useState(null);
 
   const handleLogout = () => {
     navigate("/");
@@ -48,20 +55,60 @@ export default function StudentDashboard() {
             display: "flex",
             flexDirection: "column",
             padding: "10px 0",
+            flex: 1,
           }}
         >
-          <a href="#" style={navLinkStyle}>
-            Home
-          </a>
-          <a href="#" style={navLinkStyle}>
-            Announcements
-          </a>
-          <a href="#" style={navLinkStyle}>
-            Learning Activities
-          </a>
-          <a href="#" style={navLinkStyle}>
-            Course Feed
-          </a>
+          {[
+            { id: "Home", icon: "🏠", label: "Home" },
+            { id: "Module Library", icon: "📖", label: "Module Library" },
+            { id: "Assignments", icon: "📋", label: "Assignments" },
+            { id: "Study Buddy", icon: "✨", label: "Study Buddy" },
+            { id: "Messaging", icon: "💬", label: "Messaging" },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <a
+                key={tab.id}
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab(tab.id);
+                  setSelectedSubject(null);
+                }}
+                style={{
+                  ...navLinkStyle,
+                  backgroundColor: isActive ? "rgba(255, 255, 255, 0.15)" : "transparent",
+                  color: isActive ? "#ffffff" : "#d1d5db",
+                  borderLeft: isActive ? "4px solid #0ea5e9" : "4px solid transparent",
+                  fontWeight: isActive ? "bold" : "normal",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                }}
+              >
+                <span style={{ fontSize: "1.2rem" }}>{tab.icon}</span>
+                <span>{tab.label}</span>
+              </a>
+            );
+          })}
+          
+          <div style={{ marginTop: "auto", padding: "20px" }}>
+            <button
+              onClick={handleLogout}
+              style={{
+                width: "100%",
+                padding: "10px",
+                background: "#dc2626",
+                color: "white",
+                border: "none",
+                borderRadius: "4px",
+                cursor: "pointer",
+                fontWeight: "bold"
+              }}
+            >
+              Logout
+            </button>
+          </div>
         </nav>
       </div>
 
@@ -115,7 +162,8 @@ export default function StudentDashboard() {
                 border: "1px solid #ccc",
                 outline: "none",
                 fontSize: "14px",
-                backgroundColor: "#f9fafb"
+                backgroundColor: "#f9fafb",
+                color: "#000"
               }} 
             />
           </div>
@@ -133,51 +181,54 @@ export default function StudentDashboard() {
             >
               👤 example@student.edu Grade 7 AB-232
             </button>
-            <button
-              onClick={handleLogout}
-              style={{
-                padding: "6px 12px",
-                background: "#dc2626",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                cursor: "pointer",
-              }}
-            >
-              Logout
-            </button>
           </div>
         </header>
 
         {/* 3. Main Dashboard Content (Updated Welcome Message) */}
-        <main style={{ padding: "30px", overflowY: "auto", flex: 1 }}>
-          <h2 style={{ marginTop: 0, color: "#173f5f" }}>
-            Welcome to Starbooks!
-          </h2>
+        <main style={{ padding: 0, overflowY: "auto", flex: 1 }}>
+          {selectedSubject ? (
+            <SubjectAnnouncements subject={selectedSubject} onBack={() => setSelectedSubject(null)} />
+          ) : activeTab === "Assignments" ? (
+            <QuizzesAssignments />
+          ) : activeTab === "Messaging" ? (
+            <MessagingInterface />
+          ) : activeTab === "Study Buddy" ? (
+            <StudyBuddy />
+          ) : activeTab === "Module Library" ? (
+            <ModuleLibrary />
+          ) : activeTab === "Home" ? (
+            <StudentLanding onSelectSubject={setSelectedSubject} />
+          ) : (
+            <div style={{ padding: "30px" }}>
+              <h2 style={{ marginTop: 0, color: "#173f5f" }}>
+                Welcome to Starbooks!
+              </h2>
 
-          <div
-            style={{
-              marginTop: "20px",
-              padding: "25px",
-              background: "white",
-              borderRadius: "8px",
-              boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-            }}
-          >
-            <p
-              style={{
-                margin: 0,
-                color: "#444",
-                fontSize: "1.1rem",
-                lineHeight: "1.6",
-              }}
-            >
-              We're glad to have you here. Use the sidebar menu to navigate
-              through your announcements, learning activities, and course feed.
-              If you need any help finding your way around, feel free to ask the
-              AI guide in the bottom right corner!
-            </p>
-          </div>
+              <div
+                style={{
+                  marginTop: "20px",
+                  padding: "25px",
+                  background: "white",
+                  borderRadius: "8px",
+                  boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+                }}
+              >
+                <p
+                  style={{
+                    margin: 0,
+                    color: "#444",
+                    fontSize: "1.1rem",
+                    lineHeight: "1.6",
+                  }}
+                >
+                  We're glad to have you here. Use the sidebar menu to navigate
+                  through your announcements, learning activities, and course feed.
+                  If you need any help finding your way around, feel free to ask the
+                  AI guide in the bottom right corner!
+                </p>
+              </div>
+            </div>
+          )}
         </main>
 
         {/* Footer */}
@@ -195,137 +246,6 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {/* 4. Floating AI Agent Chat Widget */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: "25px",
-          right: "25px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
-          zIndex: 1000,
-        }}
-      >
-        {isChatOpen && (
-          <div
-            style={{
-              width: "320px",
-              height: "450px",
-              backgroundColor: "white",
-              borderRadius: "12px",
-              boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
-              marginBottom: "15px",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                background: "#0ea5e9",
-                color: "white",
-                padding: "15px",
-                fontWeight: "bold",
-                display: "flex",
-                justifyContent: "space-between",
-              }}
-            >
-              <span>Starbooks AI Guide</span>
-              <button
-                onClick={() => setIsChatOpen(false)}
-                style={{
-                  background: "transparent",
-                  color: "white",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-              >
-                ✖
-              </button>
-            </div>
-
-            <div
-              style={{
-                flex: 1,
-                padding: "15px",
-                overflowY: "auto",
-                background: "#f8fafc",
-              }}
-            >
-              <div
-                style={{
-                  background: "#e0f2fe",
-                  color: "#0369a1",
-                  padding: "10px 15px",
-                  borderRadius: "12px 12px 12px 0",
-                  display: "inline-block",
-                  maxWidth: "80%",
-                  marginBottom: "10px",
-                }}
-              >
-                Hello! Need help navigating the portal or finding study
-                materials?
-              </div>
-            </div>
-
-            <div
-              style={{
-                padding: "15px",
-                borderTop: "1px solid #eee",
-                display: "flex",
-                gap: "10px",
-                background: "white",
-              }}
-            >
-              <input
-                type="text"
-                placeholder="Ask me anything..."
-                style={{
-                  flex: 1,
-                  padding: "10px",
-                  border: "1px solid #ddd",
-                  borderRadius: "20px",
-                  outline: "none",
-                }}
-              />
-              <button
-                style={{
-                  padding: "10px 15px",
-                  background: "#0ea5e9",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "20px",
-                  cursor: "pointer",
-                }}
-              >
-                Send
-              </button>
-            </div>
-          </div>
-        )}
-
-        <button
-          onClick={() => setIsChatOpen(!isChatOpen)}
-          style={{
-            width: "65px",
-            height: "65px",
-            borderRadius: "50%",
-            backgroundColor: "#0ea5e9",
-            color: "white",
-            border: "none",
-            cursor: "pointer",
-            boxShadow: "0 6px 16px rgba(14, 165, 233, 0.4)",
-            fontSize: "28px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            transition: "transform 0.2s",
-          }}
-        >
-          {isChatOpen ? "⬇" : "💬"}
-        </button>
-      </div>
     </div>
   );
 }

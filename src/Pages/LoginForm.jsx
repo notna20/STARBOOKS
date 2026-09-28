@@ -47,82 +47,82 @@ export default function LoginForm() {
   };
 
   return (
-    <main className="role-container">
-      <div className="card-wrapper" style={{ maxWidth: "460px" }}>
-        <header className="header-section">
-          <div className="brand-badge">STARBOOK</div>
-          <h1 className="title" style={{ textTransform: "capitalize" }}>
+    <main className="flex items-center justify-center min-h-screen bg-gray-50 p-4 font-sans">
+      <div className="bg-white p-8 rounded-xl shadow-md w-full max-w-[460px] flex flex-col relative border border-gray-100">
+        <header className="text-center mb-8">
+          <div className="inline-block bg-indigo-100 text-indigo-700 font-bold px-3 py-1 rounded-full text-xs mb-4 tracking-widest uppercase">
+            STARBOOK
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2 capitalize">
             {role || "Portal"} Login
           </h1>
-          <p className="subtitle">
+          <p className="text-gray-500 text-sm">
             Please enter your school-issued credentials to continue.
           </p>
         </header>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
           {/* Dynamic ID or email input */}
-          <div className="form-group">
-            <label className="form-label">{idLabel}</label>
+          <div className="flex flex-col text-left">
+            <label className="text-sm font-semibold text-gray-700 mb-1">{idLabel}</label>
             <input
               type="text"
-              className={`form-input ${errors.identifier ? "input-error" : ""}`}
+              className={`w-full px-4 py-2 border rounded-lg outline-none transition-all ${
+                errors.identifier 
+                  ? "border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500" 
+                  : "border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              }`}
               placeholder={idPlaceholder}
               {...register("identifier", {
                 required: "Your ID or email is required",
               })}
             />
             {errors.identifier && (
-              <span className="error-text">{errors.identifier.message}</span>
+              <span className="text-red-500 text-xs mt-1 font-medium">{errors.identifier.message}</span>
             )}
           </div>
 
           {/* Password */}
-          <div className="form-group">
-            <label className="form-label">Temporary / Master Password</label>
+          <div className="flex flex-col text-left">
+            <label className="text-sm font-semibold text-gray-700 mb-1">Temporary / Master Password</label>
             <input
               type="password"
-              className={`form-input ${errors.password ? "input-error" : ""}`}
+              className={`w-full px-4 py-2 border rounded-lg outline-none transition-all ${
+                errors.password 
+                  ? "border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500" 
+                  : "border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              }`}
               placeholder="••••••••"
               {...register("password", {
                 required: "Password provided by admin is required",
               })}
             />
             {errors.password && (
-              <span className="error-text">{errors.password.message}</span>
+              <span className="text-red-500 text-xs mt-1 font-medium">{errors.password.message}</span>
             )}
           </div>
 
           <button
             type="submit"
-            className="continue-btn"
-            style={{
-              alignSelf: "center",
-              width: "max-content",
-              marginTop: "1rem",
-            }}
+            className="bg-indigo-600 text-white font-bold py-2 px-8 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm self-center mt-4 w-max"
           >
             Login
           </button>
         </form>
 
         {/* Notice for private admin-provisioned app */}
-        <div className="admin-notice">
+        <div className="mt-8 p-4 bg-yellow-50 text-yellow-800 text-xs rounded-lg text-center border border-yellow-200">
           <p>
             Accounts are provisioned by system administrators. If you do not
             have credentials or need a password reset, please contact IT support
             or the registrar.
           </p>
         </div>
-        {/* 3. Paste the footer right here at the end, inside the main wrapper */}
-      <div style={{
-        textAlign: "center",
-        padding: "1rem",
-        marginTop: "auto", // This pushes the footer to the bottom
-        color: "#6c757d", 
-        fontSize: "0.875rem"
-      }}>
-        Starbooks prototype Restart 2026
-      </div>
+        
+        {/* Footer */}
+        <div className="text-center p-4 mt-auto text-gray-500 text-sm border-t border-gray-100 mt-6 pt-6">
+          Starbooks prototype Restart 2026
+        </div>
       </div>
     </main>
   );

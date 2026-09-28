@@ -75,6 +75,7 @@ export default function AdminDashboard() {
             display: "flex",
             flexDirection: "column",
             padding: "10px 0",
+            flex: 1,
           }}
         >
           <a
@@ -96,6 +97,24 @@ export default function AdminDashboard() {
           <a href="#" style={navLinkStyle}>
             Reports
           </a>
+
+          <div style={{ marginTop: "auto", padding: "20px" }}>
+            <button
+              onClick={handleLogout}
+              style={{
+                width: "100%",
+                padding: "10px",
+                background: "#dc2626",
+                color: "white",
+                border: "none",
+                borderRadius: "4px",
+                cursor: "pointer",
+                fontWeight: "bold"
+              }}
+            >
+              Logout
+            </button>
+          </div>
         </nav>
       </div>
 
@@ -136,7 +155,26 @@ export default function AdminDashboard() {
             ☰ {isSidebarOpen ? "Close Menu" : "Open Menu"}
           </button>
 
-          {/* Profile and Logout */}
+          {/* Search Bar */}
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '0 20px' }}>
+            <input 
+              type="text" 
+              placeholder="Search users, settings..." 
+              style={{
+                width: "100%",
+                maxWidth: "400px",
+                padding: "10px 16px",
+                borderRadius: "20px",
+                border: "1px solid #ccc",
+                outline: "none",
+                fontSize: "14px",
+                backgroundColor: "#f9fafb",
+                color: "#000"
+              }} 
+            />
+          </div>
+
+          {/* Profile */}
           <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
             <button
               style={{
@@ -148,19 +186,6 @@ export default function AdminDashboard() {
               }}
             >
               👤 admin_account
-            </button>
-            <button
-              onClick={handleLogout}
-              style={{
-                padding: "6px 12px",
-                background: "#dc2626",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                cursor: "pointer",
-              }}
-            >
-              Logout
             </button>
           </div>
         </header>
@@ -395,6 +420,20 @@ export default function AdminDashboard() {
             </table>
           </div>
         </main>
+        
+        {/* Footer */}
+        <div
+          style={{
+            textAlign: "center",
+            padding: "1rem",
+            marginTop: "auto",
+            backgroundColor: "#1e3a5f",
+            color: "white",
+            fontSize: "0.875rem",
+          }}
+        >
+          Starbooks prototype Restart 2026
+        </div>
       </div>
     </div>
   );
