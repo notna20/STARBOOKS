@@ -266,3 +266,16 @@ body {
   color: var(--text-muted);
   text-align: center;
 }
+
+.roles-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px; /* Adjust the spacing between cards as needed */
+}
+
+/* Ensure all cards stay the same size */
+.role-card {
+  flex: 0 1 400px; /* Adjust 400px to your preferred card width */
+  /* Keep your other .role-card styles here */
+}

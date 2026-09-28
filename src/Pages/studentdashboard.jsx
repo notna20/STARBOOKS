@@ -92,13 +92,33 @@ export default function StudentDashboard() {
             style={{
               padding: "8px 12px",
               cursor: "pointer",
-              background: "#f0f0f0",
+              background: "#173f5f",
               border: "none",
               borderRadius: "4px",
+              color: "white",
+              fontWeight: "bold",
             }}
           >
             ☰ {isSidebarOpen ? "Close Menu" : "Open Menu"}
           </button>
+
+          {/* Search Bar */}
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '0 20px' }}>
+            <input 
+              type="text" 
+              placeholder="Search class sections, modules..." 
+              style={{
+                width: "100%",
+                maxWidth: "400px",
+                padding: "10px 16px",
+                borderRadius: "20px",
+                border: "1px solid #ccc",
+                outline: "none",
+                fontSize: "14px",
+                backgroundColor: "#f9fafb"
+              }} 
+            />
+          </div>
 
           {/* Profile and Logout */}
           <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
@@ -159,6 +179,20 @@ export default function StudentDashboard() {
             </p>
           </div>
         </main>
+
+        {/* Footer */}
+        <div
+          style={{
+            textAlign: "center",
+            padding: "1rem",
+            marginTop: "auto",
+            backgroundColor: "#1e3a5f", // Dark blue background
+            color: "white", // White text
+            fontSize: "0.875rem",
+          }}
+        >
+          Starbooks prototype Restart 2026
+        </div>
       </div>
 
       {/* 4. Floating AI Agent Chat Widget */}

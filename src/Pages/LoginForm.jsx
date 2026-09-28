@@ -1,22 +1,49 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 
 export default function LoginForm() {
-  const { role } = useParams(); // 'student' or 'teacher'
+  const { role } = useParams(); // 'student', 'teacher', or 'admin'
+  const isAdmin = role === "admin";
   const isTeacher = role === "teacher";
-  const navigate = useNavigate(); // Added navigate hook
+  const navigate = useNavigate();
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm();
 
-  const onSubmit = (data) => {
-    console.log(`Authenticating ${role}:`, data);
+  // Dynamic text variables based on the selected role
+  const idLabel = isAdmin
+    ? "Admin Username or Email"
+    : isTeacher
+      ? "Faculty / Employee ID or Email"
+      : "Student ID or Institutional Email";
+  const idPlaceholder = isAdmin
+    ? "e.g., admin@school.edu"
+    : isTeacher
+      ? "e.g., T-2024-001 or name@school.edu"
+      : "e.g., 2023-10045 or student@school.edu";
 
-    // Redirects to the dashboard instead of showing an alert
-    navigate("/dashboard");
+  const onSubmit = (data) => {
+    // Extract the email and convert to lowercase to avoid case-sensitivity issues
+    const email = data.identifier.trim().toLowerCase();
+
+    // Route dynamically based strictly on the email entered
+    if (email === "admin@school.edu") {
+      navigate("/admin-dashboard");
+    } else if (email === "teacher@school.edu") {
+      navigate("/teacher-dashboard");
+    } else if (email === "student@school.edu") {
+      navigate("/student-dashboard");
+    } else {
+      // Trigger a form error if the email doesn't match the mock accounts
+      setError("identifier", {
+        type: "manual",
+        message: "Account not found. Please use a recognized school email.",
+      });
+    }
   };
 
   return (
@@ -25,7 +52,7 @@ export default function LoginForm() {
         <header className="header-section">
           <div className="brand-badge">STARBOOK</div>
           <h1 className="title" style={{ textTransform: "capitalize" }}>
-            {role} Portal Login
+            {role || "Portal"} Login
           </h1>
           <p className="subtitle">
             Please enter your school-issued credentials to continue.
@@ -33,23 +60,15 @@ export default function LoginForm() {
         </header>
 
         <form onSubmit={handleSubmit(onSubmit)} className="auth-form">
-          {/* Admin-issued ID or institutional email */}
+          {/* Dynamic ID or email input */}
           <div className="form-group">
-            <label className="form-label">
-              {isTeacher
-                ? "Faculty / Employee ID or Email"
-                : "Student ID or Institutional Email"}
-            </label>
+            <label className="form-label">{idLabel}</label>
             <input
               type="text"
               className={`form-input ${errors.identifier ? "input-error" : ""}`}
-              placeholder={
-                isTeacher
-                  ? "e.g., T-2024-001 or name@school.edu"
-                  : "e.g., 2023-10045 or student@school.edu"
-              }
+              placeholder={idPlaceholder}
               {...register("identifier", {
-                required: "Your school ID or email is required",
+                required: "Your ID or email is required",
               })}
             />
             {errors.identifier && (
@@ -82,7 +101,7 @@ export default function LoginForm() {
               marginTop: "1rem",
             }}
           >
-            Log In to {isTeacher ? "Teacher Portal" : "Student Portal"}
+            Login
           </button>
         </form>
 
@@ -94,19 +113,16 @@ export default function LoginForm() {
             or the registrar.
           </p>
         </div>
-
-        <div style={{ textAlign: "center", marginTop: "1.25rem" }}>
-          <Link
-            to="/"
-            style={{
-              color: "var(--primary)",
-              fontSize: "0.9rem",
-              textDecoration: "none",
-            }}
-          >
-            ← Change Role
-          </Link>
-        </div>
+        {/* 3. Paste the footer right here at the end, inside the main wrapper */}
+      <div style={{
+        textAlign: "center",
+        padding: "1rem",
+        marginTop: "auto", // This pushes the footer to the bottom
+        color: "#6c757d", 
+        fontSize: "0.875rem"
+      }}>
+        Starbooks prototype Restart 2026
+      </div>
       </div>
     </main>
   );
