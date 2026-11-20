@@ -1,19 +1,16 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SettingsInterface from "../Components/SettingsInterface";
 import TeacherClassWorkspace from "../Components/TeacherClassWorkspace";
 import TeacherAssignments from "../Components/TeacherAssignments";
 import ModuleLibrary from "../Components/ModuleLibrary";
+import LogoutButton from "../Components/LogoutButton";
+import { useAuth } from "../auth/useAuth";
 
 export default function TeacherDashboard() {
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("My Classes");
   const [selectedClass, setSelectedClass] = useState(null);
-
-  const handleLogout = () => {
-    navigate("/");
-  };
 
   const tabs = [
     { id: "My Classes", icon: "🏫", label: "My Classes" },
@@ -72,12 +69,11 @@ export default function TeacherDashboard() {
             >
               <span>⚙️</span> Settings
             </button>
-            <button
-              onClick={handleLogout}
+            <LogoutButton
               className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
             >
               <span>🚪</span> Logout
-            </button>
+            </LogoutButton>
           </div>
         </nav>
       </div>
@@ -109,7 +105,7 @@ export default function TeacherDashboard() {
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
                 👤
               </div>
-              <span className="hidden sm:inline-block">teacher@school.edu</span>
+              <span className="hidden sm:inline-block">{user?.email}</span>
             </button>
           </div>
         </header>

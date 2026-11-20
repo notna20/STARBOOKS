@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SettingsInterface from "../Components/SettingsInterface";
 import ModuleLibrary from "../Components/ModuleLibrary";
+import LogoutButton from "../Components/LogoutButton";
+import { useAuth } from "../auth/useAuth";
 
 export default function AdminDashboard() {
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("Manage Users");
 
@@ -30,10 +31,6 @@ export default function AdminDashboard() {
 
   const handleDeleteUser = (index) => {
     setUsers(users.filter((_, i) => i !== index));
-  };
-
-  const handleLogout = () => {
-    navigate("/");
   };
 
   const tabs = [
@@ -91,12 +88,11 @@ export default function AdminDashboard() {
             >
               <span>⚙️</span> My Settings
             </button>
-            <button
-              onClick={handleLogout}
+            <LogoutButton
               className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
             >
               <span>🚪</span> Logout
-            </button>
+            </LogoutButton>
           </div>
         </nav>
       </div>
@@ -128,7 +124,7 @@ export default function AdminDashboard() {
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
                 👤
               </div>
-              <span className="hidden sm:inline-block">School Administrator</span>
+              <span className="hidden sm:inline-block">{user?.email}</span>
             </button>
           </div>
         </header>

@@ -1,35 +1,45 @@
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import heroBg from "../assets/starbooksbackground.jpg";
+import starbooksLogo from "../assets/starbookslogo.svg";
+import { useAuth } from "../auth/useAuth";
 
-// Username → dashboard route map (password is not validated)
-const ROUTE_MAP = {
-  "systemadmin@school.edu.ph": "/system-admin-dashboard",
-  "schooladmin@school.edu.ph": "/admin-dashboard",
-  "teacher@school.edu.ph": "/teacher-dashboard",
-  "student@school.edu.ph": "/student-dashboard",
+const DASHBOARD_PATHS = {
+  student: "/student-dashboard",
+  teacher: "/teacher-dashboard",
+  school_admin: "/admin-dashboard",
+  system_admin: "/system-admin-dashboard",
 };
 
 export default function LoginForm() {
   const navigate = useNavigate();
+  const { login, error: authError } = useAuth();
 
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm();
 
-  const onSubmit = (data) => {
-    const username = data.username.trim().toLowerCase();
-    const destination = ROUTE_MAP[username];
+  const onSubmit = async (data) => {
+    try {
+      const user = await login(data.email.trim().toLowerCase(), data.password);
+      const destination = DASHBOARD_PATHS[user.role];
 
-    if (destination) {
-      navigate(destination);
-    } else {
-      setError("username", {
+      if (!destination) {
+        setError("root", {
+          type: "manual",
+          message: "This account does not have an assigned dashboard.",
+        });
+      } else {
+        navigate(destination, { replace: true });
+      }
+    } catch (loginError) {
+      setError("root", {
         type: "manual",
-        message: "Account not found. Please use a recognized school username.",
+        message:
+          loginError instanceof Error ? loginError.message : "Unable to sign in.",
       });
     }
   };
@@ -45,7 +55,7 @@ export default function LoginForm() {
         <header className="text-center mb-10">
           <div className="flex flex-col items-center justify-center mb-6 gap-3">
             <img
-              src="/src/assets/starbookslogo.svg"
+              src={starbooksLogo}
               alt="Starbooks Logo"
               className="w-20 h-20 object-contain bg-white rounded-full p-2 shadow-lg shadow-rose-500/20"
             />
@@ -64,26 +74,31 @@ export default function LoginForm() {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
 
-          {/* Username */}
+          {/* Email */}
           <div className="flex flex-col text-left">
             <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
-              Username
+              School email
             </label>
             <input
-              type="text"
+              type="email"
               className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
-                errors.username
+                errors.email
                   ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
                   : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
               }`}
               placeholder="e.g., student@school.edu.ph"
-              {...register("username", {
-                required: "Your username is required",
+              autoComplete="username"
+              {...register("email", {
+                required: "Your school email is required",
+                pattern: {
+                  value: /^\S+@\S+\.\S+$/,
+                  message: "Enter a valid email address",
+                },
               })}
             />
-            {errors.username && (
+            {errors.email && (
               <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
-                {errors.username.message}
+                {errors.email.message}
               </span>
             )}
           </div>
@@ -101,6 +116,7 @@ export default function LoginForm() {
                   : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
               }`}
               placeholder="••••••••"
+              autoComplete="current-password"
               {...register("password", {
                 required: "Password is required",
               })}
@@ -112,11 +128,18 @@ export default function LoginForm() {
             )}
           </div>
 
+          {(errors.root || authError) && (
+            <p role="alert" className="text-sm font-semibold text-red-600">
+              {errors.root?.message ?? authError}
+            </p>
+          )}
+
           <button
             type="submit"
+            disabled={isSubmitting}
             className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-3.5 px-8 rounded-xl hover:from-rose-600 hover:to-orange-600 transition-all duration-300 shadow-lg shadow-rose-500/30 transform hover:-translate-y-0.5 mt-4 text-base"
           >
-            Sign In
+            {isSubmitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
 

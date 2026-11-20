@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import QuizzesAssignments from "../Components/QuizzesAssignments";
 import StudentLanding from "../Components/StudentLanding";
 import SubjectAnnouncements from "../Components/SubjectAnnouncements";
@@ -7,16 +6,14 @@ import MessagingInterface from "../Components/MessagingInterface";
 import StudyBuddy from "../Components/StudyBuddy";
 import ModuleLibrary from "../Components/ModuleLibrary";
 import SettingsInterface from "../Components/SettingsInterface";
+import LogoutButton from "../Components/LogoutButton";
+import { useAuth } from "../auth/useAuth";
 
 export default function StudentDashboard() {
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("Home");
   const [selectedSubject, setSelectedSubject] = useState(null);
-
-  const handleLogout = () => {
-    navigate("/");
-  };
 
   return (
     <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
@@ -73,12 +70,11 @@ export default function StudentDashboard() {
             >
               <span>⚙️</span> Settings
             </button>
-            <button
-              onClick={handleLogout}
+            <LogoutButton
               className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
             >
               <span>🚪</span> Logout
-            </button>
+            </LogoutButton>
           </div>
         </nav>
       </div>
@@ -113,7 +109,7 @@ export default function StudentDashboard() {
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
                 👤
               </div>
-              <span className="hidden sm:inline-block">example@student.edu</span>
+              <span className="hidden sm:inline-block">{user?.email}</span>
             </button>
           </div>
         </header>

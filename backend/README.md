@@ -64,3 +64,25 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Starbooks pre-provisioned accounts
+
+Starbooks has pre-provisioned teacher, student, and system administrator accounts. There is no public registration endpoint. Set three different passwords, each at least 12 characters, in this backend's local `.env` file:
+
+```dotenv
+STARBOOKS_TEACHER_PASSWORD=
+STARBOOKS_STUDENT_PASSWORD=
+STARBOOKS_SYSTEM_ADMIN_PASSWORD=
+```
+
+Do not commit `.env` or share these passwords. Configure the database in `.env`, create the database if needed, then run these commands from the `backend` directory:
+
+```powershell
+composer install
+php artisan migrate --seed
+php artisan serve
+```
+
+Run the React app separately from the repository root with `npm run dev`. The Vite development proxy forwards `/api` and `/sanctum` requests to Laravel.
+
+Sign in using `teacher@school.edu.ph`, `student@school.edu.ph`, or `systemadmin@school.edu.ph` with the corresponding password configured above. The seeder only assigns a password when creating an account; running it again updates account names and roles without resetting existing passwords.
