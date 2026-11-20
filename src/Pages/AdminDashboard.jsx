@@ -1,469 +1,335 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import SettingsInterface from "../Components/SettingsInterface";
+import ModuleLibrary from "../Components/ModuleLibrary";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState("Manage Users");
 
-  // Mock data for initial display
+  // State for Manage Users tab
   const [users, setUsers] = useState([
-    { id: 1, username: "jdelacruz", role: "Student", status: "Active" },
-    { id: 2, username: "msantos", role: "Teacher", status: "Active" },
+    { name: "John Doe", email: "john@student.edu", role: "Student" },
+    { name: "Jane Smith", email: "jane@teacher.edu", role: "Teacher" },
+    { name: "Maria Garcia", email: "maria@student.edu", role: "Student" },
   ]);
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRole, setNewUserRole] = useState("Student");
 
-  // States for the Add User form
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newUser, setNewUser] = useState({
-    username: "",
-    role: "Student",
-    password: "",
-  });
+  const handleAddUser = () => {
+    if (!newUserName.trim() || !newUserEmail.trim() || !newUserPassword.trim()) return;
+    setUsers([...users, { name: newUserName.trim(), email: newUserEmail.trim(), role: newUserRole }]);
+    setNewUserName("");
+    setNewUserEmail("");
+    setNewUserPassword("");
+    setNewUserRole("Student");
+  };
+
+  const handleDeleteUser = (index) => {
+    setUsers(users.filter((_, i) => i !== index));
+  };
 
   const handleLogout = () => {
     navigate("/");
   };
 
-  const handleAddUser = (e) => {
-    e.preventDefault();
-    const addedUser = {
-      id: users.length + 1,
-      username: newUser.username,
-      role: newUser.role,
-      status: "Active",
-    };
-    setUsers([...users, addedUser]);
-    setNewUser({ username: "", role: "Student", password: "" });
-    setShowAddForm(false);
-    alert(`Account for ${addedUser.username} created successfully!`);
-  };
+  const tabs = [
+    { id: "Manage Users", icon: "👥", label: "Manage Users" },
+    { id: "Manage Class Sections", icon: "🏫", label: "Manage Class Sections" },
+    { id: "Module Library", icon: "📖", label: "Module Library" },
+  ];
 
   return (
-    <div
-      style={{
-        display: "flex",
-        height: "100vh",
-        fontFamily: "sans-serif",
-        backgroundColor: "#f4f7f6",
-        width: "100vw",
-      }}
-    >
-      {/* 1. Collapsible Sidebar */}
+    <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
+      {/* Collapsible Sidebar */}
       <div
-        style={{
-          width: isSidebarOpen ? "250px" : "0px",
-          backgroundColor: "#173f5f",
-          color: "white",
-          transition: "width 0.3s ease",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          whiteSpace: "nowrap",
-        }}
+        className={`flex flex-col bg-slate-900 text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
+          isSidebarOpen ? "w-64" : "w-0"
+        }`}
       >
-        <div
-          style={{
-            padding: "20px",
-            fontSize: "1.5rem",
-            fontWeight: "bold",
-            borderBottom: "1px solid rgba(255,255,255,0.1)",
-          }}
-        >
-          Starbooks Admin
+        <div className="p-5 border-b border-white/10 flex items-center gap-3">
+          <img 
+            src="/src/assets/starbookslogo.svg" 
+            alt="Starbooks Logo" 
+            className="w-10 h-10 object-contain bg-white rounded-full p-1"
+          />
+          <span className="text-xl font-extrabold tracking-widest uppercase bg-gradient-to-r from-rose-400 to-orange-400 bg-clip-text text-transparent">
+            Starbooks
+          </span>
         </div>
-        <nav
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            padding: "10px 0",
-            flex: 1,
-          }}
-        >
-          <a
-            href="#"
-            style={{
-              ...navLinkStyle,
-              backgroundColor: "rgba(255,255,255,0.1)",
-              color: "white",
-            }}
-          >
-            Manage Users
-          </a>
-          <a href="#" style={navLinkStyle}>
-            System Settings
-          </a>
-          <a href="#" style={navLinkStyle}>
-            Database Backups
-          </a>
-          <a href="#" style={navLinkStyle}>
-            Reports
-          </a>
+        <nav className="flex flex-col py-4 flex-1 gap-1">
+          {tabs.map((tab) => (
+            <a
+              key={tab.id}
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab(tab.id);
+              }}
+              className={`flex items-center gap-3 px-5 py-3 transition-colors duration-200 ${
+                activeTab === tab.id
+                  ? "bg-white/10 text-white font-bold border-l-4 border-rose-500"
+                  : "text-slate-300 font-medium border-l-4 border-transparent hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <span className="text-xl">{tab.icon}</span>
+              <span>{tab.label}</span>
+            </a>
+          ))}
 
-          <div style={{ marginTop: "auto", padding: "20px" }}>
+          <div className="mt-auto p-5 flex flex-col gap-3">
+            <button
+              onClick={() => setActiveTab("Settings")}
+              className={`w-full py-2.5 rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors ${
+                activeTab === "Settings" 
+                  ? "bg-white/20 text-white" 
+                  : "bg-white/5 hover:bg-white/10 text-white border border-white/10"
+              }`}
+            >
+              <span>⚙️</span> My Settings
+            </button>
             <button
               onClick={handleLogout}
-              style={{
-                width: "100%",
-                padding: "10px",
-                background: "#dc2626",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                cursor: "pointer",
-                fontWeight: "bold"
-              }}
+              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
             >
-              Logout
+              <span>🚪</span> Logout
             </button>
           </div>
         </nav>
       </div>
 
       {/* Main Content Wrapper */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        {/* 2. Top Navigation Bar */}
-        <header
-          style={{
-            height: "60px",
-            backgroundColor: "#ffffff",
-            borderBottom: "1px solid #ddd",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "0 20px",
-          }}
-        >
-          {/* Sidebar Toggle Button */}
+      <div className="flex-1 flex flex-col overflow-hidden relative">
+        {/* Top Navigation Bar */}
+        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 z-10">
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            style={{
-              padding: "8px 12px",
-              cursor: "pointer",
-              background: "#173f5f",
-              border: "none",
-              borderRadius: "4px",
-              color: "white",
-              fontWeight: "bold",
-            }}
+            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition-colors shadow-sm border border-slate-200/50"
           >
-            ☰ {isSidebarOpen ? "Close Menu" : "Open Menu"}
+            ☰
           </button>
 
-          {/* Search Bar */}
-          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '0 20px' }}>
-            <input 
-              type="text" 
-              placeholder="Search users, settings..." 
-              style={{
-                width: "100%",
-                maxWidth: "400px",
-                padding: "10px 16px",
-                borderRadius: "20px",
-                border: "1px solid #ccc",
-                outline: "none",
-                fontSize: "14px",
-                backgroundColor: "#f9fafb",
-                color: "#000"
-              }} 
-            />
+          <div className="flex-1 flex justify-center px-6">
+            <div className="relative w-full max-w-md">
+              <input 
+                type="text" 
+                placeholder="Search system logs, users..." 
+                className="w-full pl-10 pr-4 py-2 bg-gray-100/80 border border-gray-200 rounded-full outline-none text-sm focus:ring-2 focus:ring-rose-400 focus:bg-white transition-all shadow-inner" 
+              />
+              <span className="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
+            </div>
           </div>
 
-          {/* Profile */}
-          <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
-            <button
-              style={{
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontWeight: "bold",
-                fontSize: "14px",
-              }}
-            >
-              👤 admin_account
+          <div className="flex items-center gap-3">
+            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-gray-700 hover:text-rose-600 transition-colors">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
+                👤
+              </div>
+              <span className="hidden sm:inline-block">School Administrator</span>
             </button>
           </div>
         </header>
 
-        {/* 3. Main Admin Content */}
-        <main style={{ padding: "30px", overflowY: "auto", flex: 1 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
-          >
-            <h2 style={{ margin: 0, color: "#173f5f" }}>User Management</h2>
-            <button
-              style={{
-                padding: "10px 20px",
-                backgroundColor: "#0ea5e9",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontWeight: "bold",
-              }}
-              onClick={() => setShowAddForm(!showAddForm)}
-            >
-              {showAddForm ? "Cancel" : "+ Add New Account"}
-            </button>
-          </div>
-
-          {/* Add User Form Container */}
-          {showAddForm && (
-            <div
-              style={{
-                marginBottom: "20px",
-                padding: "25px",
-                background: "white",
-                borderRadius: "8px",
-                boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-              }}
-            >
-              <h3 style={{ marginTop: 0, color: "#444" }}>
-                Create New Account
-              </h3>
-              <form
-                onSubmit={handleAddUser}
-                style={{ display: "flex", gap: "15px", alignItems: "flex-end" }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "5px",
-                    flex: 1,
-                  }}
-                >
-                  <label style={{ fontSize: "14px", color: "#666" }}>
-                    Username
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    style={{
-                      padding: "10px",
-                      border: "1px solid #ccc",
-                      borderRadius: "4px",
-                    }}
-                    value={newUser.username}
-                    onChange={(e) =>
-                      setNewUser({ ...newUser, username: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "5px",
-                    flex: 1,
-                  }}
-                >
-                  <label style={{ fontSize: "14px", color: "#666" }}>
-                    Role
-                  </label>
-                  <select
-                    style={{
-                      padding: "10px",
-                      border: "1px solid #ccc",
-                      borderRadius: "4px",
-                    }}
-                    value={newUser.role}
-                    onChange={(e) =>
-                      setNewUser({ ...newUser, role: e.target.value })
-                    }
-                  >
-                    <option value="Student">Student</option>
-                    <option value="Teacher">Teacher</option>
-                    <option value="Admin">Admin</option>
-                  </select>
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "5px",
-                    flex: 1,
-                  }}
-                >
-                  <label style={{ fontSize: "14px", color: "#666" }}>
-                    Temp Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    style={{
-                      padding: "10px",
-                      border: "1px solid #ccc",
-                      borderRadius: "4px",
-                    }}
-                    value={newUser.password}
-                    onChange={(e) =>
-                      setNewUser({ ...newUser, password: e.target.value })
-                    }
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  style={{
-                    padding: "10px 20px",
-                    backgroundColor: "#10b981",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "4px",
-                    cursor: "pointer",
-                    height: "40px",
-                  }}
-                >
-                  Save
+        {/* Main Dashboard Content */}
+        <main className="flex-1 overflow-y-auto bg-gray-50/50">
+          {activeTab === "Settings" ? (
+            <SettingsInterface />
+          ) : activeTab === "Manage Users" ? (
+            <div className="p-8 max-w-6xl mx-auto">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-slate-800">Manage Users</h2>
+                <button className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm">
+                  + Add User
                 </button>
-              </form>
-            </div>
-          )}
+              </div>
 
-          {/* Users Table Container */}
-          <div
-            style={{
-              background: "white",
-              borderRadius: "8px",
-              boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-              overflow: "hidden",
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                textAlign: "left",
-              }}
-            >
-              <thead
-                style={{
-                  backgroundColor: "#f8fafc",
-                  borderBottom: "2px solid #e2e8f0",
-                }}
-              >
-                <tr>
-                  <th style={tableHeaderStyle}>ID</th>
-                  <th style={tableHeaderStyle}>Username</th>
-                  <th style={tableHeaderStyle}>Role</th>
-                  <th style={tableHeaderStyle}>Status</th>
-                  <th style={tableHeaderStyle}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((user) => (
-                  <tr
-                    key={user.id}
-                    style={{ borderBottom: "1px solid #e2e8f0" }}
-                  >
-                    <td style={tableCellStyle}>{user.id}</td>
-                    <td style={tableCellStyle}>{user.username}</td>
-                    <td style={tableCellStyle}>
-                      <span
-                        style={{
-                          padding: "4px 8px",
-                          borderRadius: "12px",
-                          fontSize: "12px",
-                          fontWeight: "bold",
-                          backgroundColor:
-                            user.role === "Admin"
-                              ? "#fef3c7"
-                              : user.role === "Teacher"
-                                ? "#e0e7ff"
-                                : "#dcfce3",
-                          color:
-                            user.role === "Admin"
-                              ? "#92400e"
-                              : user.role === "Teacher"
-                                ? "#3730a3"
-                                : "#166534",
-                        }}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Data Table */}
+                <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                  <table className="w-full text-left">
+                    <thead className="bg-gray-50/50 border-b border-gray-100">
+                      <tr>
+                        <th className="px-6 py-4 text-sm font-bold text-gray-700">Name</th>
+                        <th className="px-6 py-4 text-sm font-bold text-gray-700">Email</th>
+                        <th className="px-6 py-4 text-sm font-bold text-gray-700">Role</th>
+                        <th className="px-6 py-4 text-sm font-bold text-gray-700 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {users.map((user, i) => (
+                        <tr key={i} className="hover:bg-gray-50/50 transition-colors">
+                          <td className="px-6 py-4 font-medium text-gray-800">{user.name}</td>
+                          <td className="px-6 py-4 text-gray-500 text-sm">{user.email}</td>
+                          <td className="px-6 py-4">
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${user.role === 'Teacher' ? 'bg-indigo-100 text-indigo-700' : 'bg-green-100 text-green-700'}`}>
+                              {user.role}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <button className="text-blue-600 hover:text-blue-800 font-semibold mr-4 text-sm">Edit</button>
+                            <button onClick={() => handleDeleteUser(i)} className="text-red-600 hover:text-red-800 font-semibold text-sm">Delete</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Input Form Mockup */}
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-max">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 border-b border-gray-100 pb-2">Add / Edit User</h3>
+                  <div className="flex flex-col gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">Full Name</label>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. Juan Dela Cruz" 
+                        value={newUserName}
+                        onChange={(e) => setNewUserName(e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">Email Address</label>
+                      <input 
+                        type="email" 
+                        placeholder="e.g. juan@student.edu" 
+                        value={newUserEmail}
+                        onChange={(e) => setNewUserEmail(e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">Password</label>
+                      <input 
+                        type="password" 
+                        placeholder="••••••••" 
+                        value={newUserPassword}
+                        onChange={(e) => setNewUserPassword(e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">Role</label>
+                      <select 
+                        value={newUserRole}
+                        onChange={(e) => setNewUserRole(e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white"
                       >
-                        {user.role}
-                      </span>
-                    </td>
-                    <td style={tableCellStyle}>
-                      <span style={{ color: "#10b981", fontWeight: "bold" }}>
-                        {user.status}
-                      </span>
-                    </td>
-                    <td style={tableCellStyle}>
-                      <button style={{ ...actionBtnStyle, color: "#0ea5e9" }}>
-                        Edit
-                      </button>
-                      <button
-                        style={{
-                          ...actionBtnStyle,
-                          color: "#ef4444",
-                          marginLeft: "10px",
-                        }}
-                      >
-                        Disable
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        <option>Student</option>
+                        <option>Teacher</option>
+                      </select>
+                    </div>
+                    <button 
+                      onClick={handleAddUser}
+                      className="w-full mt-2 bg-slate-900 text-white font-bold py-2.5 rounded-lg hover:bg-slate-800 transition-colors"
+                    >
+                      Save to Database
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : activeTab === "Manage Class Sections" ? (
+            <div className="p-8 max-w-5xl mx-auto">
+              <h2 className="text-3xl font-bold text-slate-800 mb-6">Manage Class Sections</h2>
+              
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-8 flex items-end gap-4">
+                <div className="flex-1">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Select Existing Section</label>
+                  <input 
+                    list="sections-list" 
+                    placeholder="Search or select section..." 
+                    defaultValue="Grade 10 - AB232"
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white font-medium"
+                  />
+                  <datalist id="sections-list">
+                    <option value="Grade 1 - XY842" />
+                    <option value="Grade 2 - QW901" />
+                    <option value="Grade 3 - PL345" />
+                    <option value="Grade 7 - ZX567" />
+                    <option value="Grade 8 - MN890" />
+                    <option value="Grade 9 - CD123" />
+                    <option value="Grade 10 - AB232" />
+                    <option value="Grade 11 - EF456" />
+                    <option value="Grade 12 - GH789" />
+                  </datalist>
+                </div>
+                <div className="text-gray-400 font-bold px-2">OR</div>
+                <button className="bg-gray-100 text-gray-800 border border-gray-200 font-bold py-2.5 px-6 rounded-lg hover:bg-gray-200 transition-colors">
+                  + Create New Section
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                {/* Teacher Assignment */}
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col max-h-[500px]">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 border-b border-gray-100 pb-2">Assign Teacher</h3>
+                  <input type="text" placeholder="Search teacher..." className="w-full px-4 py-2 mb-4 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" />
+                  <div className="flex flex-col gap-3 overflow-y-auto pr-2 flex-1">
+                    {["Jane Smith", "Robert Brown", "Emily White", "Michael Scott", "Sarah Connor"].map((t, i) => (
+                      <label key={i} className="flex items-center gap-3 p-3 border border-gray-100 rounded-lg cursor-pointer hover:bg-rose-50 transition-colors">
+                        <input type="radio" name="teacher" className="w-4 h-4 accent-rose-500 flex-shrink-0" defaultChecked={i===0} />
+                        <span className="font-medium text-gray-700 truncate">{t}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Student Assignment */}
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col max-h-[500px]">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 border-b border-gray-100 pb-2 flex justify-between items-center">
+                    Assign Students
+                    <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-md">4 selected</span>
+                  </h3>
+                  <input type="text" placeholder="Search students..." className="w-full px-4 py-2 mb-4 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" />
+                  <div className="flex flex-col gap-3 overflow-y-auto pr-2 flex-1">
+                    {["John Doe", "Maria Garcia", "Alex Johnson", "Sarah Connor", "Michael Scott", "Jim Halpert", "Pam Beesly", "Dwight Schrute"].map((s, i) => (
+                      <label key={i} className="flex items-center gap-3 p-3 border border-gray-100 rounded-lg cursor-pointer hover:bg-rose-50 transition-colors">
+                        <input type="checkbox" className="w-4 h-4 accent-rose-500 flex-shrink-0" defaultChecked={i < 4} />
+                        <span className="font-medium text-gray-700 truncate">{s}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Modules Assignment */}
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col max-h-[500px]">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 border-b border-gray-100 pb-2 flex justify-between items-center">
+                    Assign Modules
+                    <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-md">2 selected</span>
+                  </h3>
+                  <input type="text" placeholder="Search modules..." className="w-full px-4 py-2 mb-4 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" />
+                  <div className="flex flex-col gap-3 overflow-y-auto pr-2 flex-1">
+                    {["Grade 1 Math", "Grade 2 Science", "Grade 3 English", "Grade 7 History", "Grade 10 Physics", "Grade 11 Chemistry", "Grade 12 Calculus"].map((m, i) => (
+                      <label key={i} className="flex items-start gap-3 p-3 border border-gray-100 rounded-lg cursor-pointer hover:bg-rose-50 transition-colors">
+                        <input type="checkbox" className="w-4 h-4 accent-rose-500 flex-shrink-0 mt-0.5" defaultChecked={i < 2} />
+                        <span className="font-medium text-gray-700 line-clamp-2">{m}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-3 px-8 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-md">
+                  Save Roster
+                </button>
+              </div>
+            </div>
+          ) : activeTab === "Module Library" ? (
+            <ModuleLibrary />
+          ) : null}
         </main>
-        
+
         {/* Footer */}
-        <div
-          style={{
-            textAlign: "center",
-            padding: "1rem",
-            marginTop: "auto",
-            backgroundColor: "#1e3a5f",
-            color: "white",
-            fontSize: "0.875rem",
-          }}
-        >
+        <footer className="text-center py-4 bg-slate-900 text-slate-400 text-xs font-medium tracking-wide">
           Starbooks prototype Restart 2026
-        </div>
+        </footer>
       </div>
     </div>
   );
 }
-
-// Reused styles from your Student Dashboard + Table Styles
-const navLinkStyle = {
-  color: "#d1d5db",
-  textDecoration: "none",
-  padding: "12px 20px",
-  display: "block",
-  transition: "background 0.2s",
-};
-
-const tableHeaderStyle = {
-  padding: "15px 20px",
-  color: "#475569",
-  fontWeight: "bold",
-  fontSize: "14px",
-};
-
-const tableCellStyle = {
-  padding: "15px 20px",
-  color: "#334155",
-};
-
-const actionBtnStyle = {
-  background: "none",
-  border: "none",
-  cursor: "pointer",
-  fontWeight: "bold",
-  textDecoration: "underline",
-};

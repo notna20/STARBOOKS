@@ -1,10 +1,16 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
+import heroBg from "../assets/starbooksbackground.jpg";
+
+// Username → dashboard route map (password is not validated)
+const ROUTE_MAP = {
+  "systemadmin@school.edu.ph": "/system-admin-dashboard",
+  "schooladmin@school.edu.ph": "/admin-dashboard",
+  "teacher@school.edu.ph": "/teacher-dashboard",
+  "student@school.edu.ph": "/student-dashboard",
+};
 
 export default function LoginForm() {
-  const { role } = useParams(); // 'student', 'teacher', or 'admin'
-  const isAdmin = role === "admin";
-  const isTeacher = role === "teacher";
   const navigate = useNavigate();
 
   const {
@@ -14,113 +20,114 @@ export default function LoginForm() {
     formState: { errors },
   } = useForm();
 
-  // Dynamic text variables based on the selected role
-  const idLabel = isAdmin
-    ? "Admin Username or Email"
-    : isTeacher
-      ? "Faculty / Employee ID or Email"
-      : "Student ID or Institutional Email";
-  const idPlaceholder = isAdmin
-    ? "e.g., admin@school.edu"
-    : isTeacher
-      ? "e.g., T-2024-001 or name@school.edu"
-      : "e.g., 2023-10045 or student@school.edu";
-
   const onSubmit = (data) => {
-    // Extract the email and convert to lowercase to avoid case-sensitivity issues
-    const email = data.identifier.trim().toLowerCase();
+    const username = data.username.trim().toLowerCase();
+    const destination = ROUTE_MAP[username];
 
-    // Route dynamically based strictly on the email entered
-    if (email === "admin@school.edu") {
-      navigate("/admin-dashboard");
-    } else if (email === "teacher@school.edu") {
-      navigate("/teacher-dashboard");
-    } else if (email === "student@school.edu") {
-      navigate("/student-dashboard");
+    if (destination) {
+      navigate(destination);
     } else {
-      // Trigger a form error if the email doesn't match the mock accounts
-      setError("identifier", {
+      setError("username", {
         type: "manual",
-        message: "Account not found. Please use a recognized school email.",
+        message: "Account not found. Please use a recognized school username.",
       });
     }
   };
 
   return (
-    <main className="flex items-center justify-center min-h-screen bg-gray-50 p-4 font-sans">
-      <div className="bg-white p-8 rounded-xl shadow-md w-full max-w-[460px] flex flex-col relative border border-gray-100">
-        <header className="text-center mb-8">
-          <div className="inline-block bg-indigo-100 text-indigo-700 font-bold px-3 py-1 rounded-full text-xs mb-4 tracking-widest uppercase">
-            STARBOOK
+    <main
+      className="flex items-center justify-center min-h-screen p-4 font-sans bg-cover bg-center bg-white"
+      style={{ backgroundImage: `url(${heroBg})` }}
+    >
+      <div className="bg-white/80 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-2xl shadow-rose-900/10 w-full max-w-[460px] flex flex-col relative border border-white/60">
+
+        {/* Header */}
+        <header className="text-center mb-10">
+          <div className="flex flex-col items-center justify-center mb-6 gap-3">
+            <img
+              src="/src/assets/starbookslogo.svg"
+              alt="Starbooks Logo"
+              className="w-20 h-20 object-contain bg-white rounded-full p-2 shadow-lg shadow-rose-500/20"
+            />
+            <div className="inline-block bg-gradient-to-r from-rose-400 to-orange-400 text-white font-bold px-4 py-1.5 rounded-full text-xs tracking-[0.2em] shadow-md shadow-rose-500/20">
+              STARBOOKS
+            </div>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2 capitalize">
-            {role || "Portal"} Login
+          <h1 className="text-3xl font-extrabold text-gray-800 mb-2 tracking-tight">
+            Portal Login
           </h1>
-          <p className="text-gray-500 text-sm">
-            Please enter your school-issued credentials to continue.
+          <p className="text-gray-500 text-sm font-medium">
+            Please enter your school-issued credentials.
           </p>
         </header>
 
+        {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-          {/* Dynamic ID or email input */}
+
+          {/* Username */}
           <div className="flex flex-col text-left">
-            <label className="text-sm font-semibold text-gray-700 mb-1">{idLabel}</label>
+            <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
+              Username
+            </label>
             <input
               type="text"
-              className={`w-full px-4 py-2 border rounded-lg outline-none transition-all ${
-                errors.identifier 
-                  ? "border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500" 
-                  : "border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
+                errors.username
+                  ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
+                  : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
               }`}
-              placeholder={idPlaceholder}
-              {...register("identifier", {
-                required: "Your ID or email is required",
+              placeholder="e.g., student@school.edu.ph"
+              {...register("username", {
+                required: "Your username is required",
               })}
             />
-            {errors.identifier && (
-              <span className="text-red-500 text-xs mt-1 font-medium">{errors.identifier.message}</span>
+            {errors.username && (
+              <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
+                {errors.username.message}
+              </span>
             )}
           </div>
 
           {/* Password */}
           <div className="flex flex-col text-left">
-            <label className="text-sm font-semibold text-gray-700 mb-1">Temporary / Master Password</label>
+            <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
+              Password
+            </label>
             <input
               type="password"
-              className={`w-full px-4 py-2 border rounded-lg outline-none transition-all ${
-                errors.password 
-                  ? "border-red-500 focus:ring-2 focus:ring-red-500 focus:border-red-500" 
-                  : "border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
+                errors.password
+                  ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
+                  : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
               }`}
               placeholder="••••••••"
               {...register("password", {
-                required: "Password provided by admin is required",
+                required: "Password is required",
               })}
             />
             {errors.password && (
-              <span className="text-red-500 text-xs mt-1 font-medium">{errors.password.message}</span>
+              <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
+                {errors.password.message}
+              </span>
             )}
           </div>
 
           <button
             type="submit"
-            className="bg-indigo-600 text-white font-bold py-2 px-8 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm self-center mt-4 w-max"
+            className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-3.5 px-8 rounded-xl hover:from-rose-600 hover:to-orange-600 transition-all duration-300 shadow-lg shadow-rose-500/30 transform hover:-translate-y-0.5 mt-4 text-base"
           >
-            Login
+            Sign In
           </button>
         </form>
 
-        {/* Notice for private admin-provisioned app */}
-        <div className="mt-8 p-4 bg-yellow-50 text-yellow-800 text-xs rounded-lg text-center border border-yellow-200">
-          <p>
-            Accounts are provisioned by system administrators. If you do not
-            have credentials or need a password reset, please contact IT support
-            or the registrar.
-          </p>
+        {/* Notice */}
+        <div className="mt-8 p-4 bg-white/40 backdrop-blur-md text-gray-600 text-xs rounded-xl text-center border border-white/50 leading-relaxed shadow-sm">
+          Accounts are provisioned by system administrators. If you do not
+          have credentials, please contact IT support.
         </div>
-        
+
         {/* Footer */}
-        <div className="text-center p-4 mt-auto text-gray-500 text-sm border-t border-gray-100 mt-6 pt-6">
+        <div className="text-center mt-6 pt-6 text-gray-400/80 text-xs font-medium border-t border-gray-200/50">
           Starbooks prototype Restart 2026
         </div>
       </div>

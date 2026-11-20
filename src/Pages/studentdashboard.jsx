@@ -6,6 +6,7 @@ import SubjectAnnouncements from "../Components/SubjectAnnouncements";
 import MessagingInterface from "../Components/MessagingInterface";
 import StudyBuddy from "../Components/StudyBuddy";
 import ModuleLibrary from "../Components/ModuleLibrary";
+import SettingsInterface from "../Components/SettingsInterface";
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
@@ -18,46 +19,24 @@ export default function StudentDashboard() {
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        height: "100vh",
-        fontFamily: "sans-serif",
-        backgroundColor: "#f4f7f6",
-        width: "100vw",
-      }}
-    >
-      {/* 1. Collapsible Sidebar */}
+    <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
+      {/* Collapsible Sidebar */}
       <div
-        style={{
-          width: isSidebarOpen ? "250px" : "0px",
-          backgroundColor: "#173f5f",
-          color: "white",
-          transition: "width 0.3s ease",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          whiteSpace: "nowrap",
-        }}
+        className={`flex flex-col bg-slate-900 text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
+          isSidebarOpen ? "w-64" : "w-0"
+        }`}
       >
-        <div
-          style={{
-            padding: "20px",
-            fontSize: "1.5rem",
-            fontWeight: "bold",
-            borderBottom: "1px solid rgba(255,255,255,0.1)",
-          }}
-        >
-          Starbooks
+        <div className="p-5 border-b border-white/10 flex items-center gap-3">
+          <img 
+            src="/src/assets/starbookslogo.svg" 
+            alt="Starbooks Logo" 
+            className="w-10 h-10 object-contain bg-white rounded-full p-1"
+          />
+          <span className="text-xl font-extrabold tracking-widest uppercase bg-gradient-to-r from-rose-400 to-orange-400 bg-clip-text text-transparent">
+            Starbooks
+          </span>
         </div>
-        <nav
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            padding: "10px 0",
-            flex: 1,
-          }}
-        >
+        <nav className="flex flex-col py-4 flex-1 gap-1">
           {[
             { id: "Home", icon: "🏠", label: "Home" },
             { id: "Module Library", icon: "📖", label: "Module Library" },
@@ -75,117 +54,72 @@ export default function StudentDashboard() {
                   setActiveTab(tab.id);
                   setSelectedSubject(null);
                 }}
-                style={{
-                  ...navLinkStyle,
-                  backgroundColor: isActive ? "rgba(255, 255, 255, 0.15)" : "transparent",
-                  color: isActive ? "#ffffff" : "#d1d5db",
-                  borderLeft: isActive ? "4px solid #0ea5e9" : "4px solid transparent",
-                  fontWeight: isActive ? "bold" : "normal",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                }}
+                className={`flex items-center gap-3 px-5 py-3 transition-colors duration-200 ${
+                  isActive 
+                    ? "bg-white/10 text-white font-bold border-l-4 border-rose-500" 
+                    : "text-slate-300 font-medium border-l-4 border-transparent hover:bg-white/5 hover:text-white"
+                }`}
               >
-                <span style={{ fontSize: "1.2rem" }}>{tab.icon}</span>
+                <span className="text-xl">{tab.icon}</span>
                 <span>{tab.label}</span>
               </a>
             );
           })}
           
-          <div style={{ marginTop: "auto", padding: "20px" }}>
+          <div className="mt-auto p-5 flex flex-col gap-3">
+            <button
+              onClick={() => setActiveTab("Settings")}
+              className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>⚙️</span> Settings
+            </button>
             <button
               onClick={handleLogout}
-              style={{
-                width: "100%",
-                padding: "10px",
-                background: "#dc2626",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                cursor: "pointer",
-                fontWeight: "bold"
-              }}
+              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
             >
-              Logout
+              <span>🚪</span> Logout
             </button>
           </div>
         </nav>
       </div>
 
       {/* Main Content Wrapper */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        {/* 2. Top Navigation Bar */}
-        <header
-          style={{
-            height: "60px",
-            backgroundColor: "#ffffff",
-            borderBottom: "1px solid #ddd",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "0 20px",
-          }}
-        >
+      <div className="flex-1 flex flex-col overflow-hidden relative">
+        {/* Top Navigation Bar */}
+        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 z-10">
           {/* Sidebar Toggle Button */}
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            style={{
-              padding: "8px 12px",
-              cursor: "pointer",
-              background: "#173f5f",
-              border: "none",
-              borderRadius: "4px",
-              color: "white",
-              fontWeight: "bold",
-            }}
+            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition-colors shadow-sm border border-slate-200/50"
           >
-            ☰ {isSidebarOpen ? "Close Menu" : "Open Menu"}
+            ☰
           </button>
 
           {/* Search Bar */}
-          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '0 20px' }}>
-            <input 
-              type="text" 
-              placeholder="Search class sections, modules..." 
-              style={{
-                width: "100%",
-                maxWidth: "400px",
-                padding: "10px 16px",
-                borderRadius: "20px",
-                border: "1px solid #ccc",
-                outline: "none",
-                fontSize: "14px",
-                backgroundColor: "#f9fafb",
-                color: "#000"
-              }} 
-            />
+          <div className="flex-1 flex justify-center px-6">
+            <div className="relative w-full max-w-md">
+              <input 
+                type="text" 
+                placeholder="Search class sections, modules..." 
+                className="w-full pl-10 pr-4 py-2 bg-gray-100/80 border border-gray-200 rounded-full outline-none text-sm focus:ring-2 focus:ring-rose-400 focus:bg-white transition-all shadow-inner" 
+              />
+              <span className="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
+            </div>
           </div>
 
-          {/* Profile and Logout */}
-          <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
-            <button
-              style={{
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontWeight: "bold",
-                fontSize: "14px",
-              }}
-            >
-              👤 example@student.edu Grade 7 AB-232
+          {/* Profile */}
+          <div className="flex items-center gap-3">
+            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-gray-700 hover:text-rose-600 transition-colors">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
+                👤
+              </div>
+              <span className="hidden sm:inline-block">example@student.edu</span>
             </button>
           </div>
         </header>
 
-        {/* 3. Main Dashboard Content (Updated Welcome Message) */}
-        <main style={{ padding: 0, overflowY: "auto", flex: 1 }}>
+        {/* Main Dashboard Content */}
+        <main className="flex-1 overflow-y-auto bg-gray-50/50">
           {selectedSubject ? (
             <SubjectAnnouncements subject={selectedSubject} onBack={() => setSelectedSubject(null)} />
           ) : activeTab === "Assignments" ? (
@@ -196,35 +130,16 @@ export default function StudentDashboard() {
             <StudyBuddy />
           ) : activeTab === "Module Library" ? (
             <ModuleLibrary />
+          ) : activeTab === "Settings" ? (
+            <SettingsInterface />
           ) : activeTab === "Home" ? (
             <StudentLanding onSelectSubject={setSelectedSubject} />
           ) : (
-            <div style={{ padding: "30px" }}>
-              <h2 style={{ marginTop: 0, color: "#173f5f" }}>
-                Welcome to Starbooks!
-              </h2>
-
-              <div
-                style={{
-                  marginTop: "20px",
-                  padding: "25px",
-                  background: "white",
-                  borderRadius: "8px",
-                  boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-                }}
-              >
-                <p
-                  style={{
-                    margin: 0,
-                    color: "#444",
-                    fontSize: "1.1rem",
-                    lineHeight: "1.6",
-                  }}
-                >
-                  We're glad to have you here. Use the sidebar menu to navigate
-                  through your announcements, learning activities, and course feed.
-                  If you need any help finding your way around, feel free to ask the
-                  AI guide in the bottom right corner!
+            <div className="p-8">
+              <h2 className="text-3xl font-bold text-slate-800 mb-6">Welcome to Starbooks!</h2>
+              <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                <p className="text-gray-600 text-lg leading-relaxed">
+                  We're glad to have you here. Use the sidebar menu to navigate through your announcements, learning activities, and course feed. If you need any help finding your way around, feel free to ask the AI guide!
                 </p>
               </div>
             </div>
@@ -232,28 +147,10 @@ export default function StudentDashboard() {
         </main>
 
         {/* Footer */}
-        <div
-          style={{
-            textAlign: "center",
-            padding: "1rem",
-            marginTop: "auto",
-            backgroundColor: "#1e3a5f", // Dark blue background
-            color: "white", // White text
-            fontSize: "0.875rem",
-          }}
-        >
+        <footer className="text-center py-4 bg-slate-900 text-slate-400 text-xs font-medium tracking-wide">
           Starbooks prototype Restart 2026
-        </div>
+        </footer>
       </div>
-
     </div>
   );
 }
-
-const navLinkStyle = {
-  color: "#d1d5db",
-  textDecoration: "none",
-  padding: "12px 20px",
-  display: "block",
-  transition: "background 0.2s",
-};
