@@ -1,11 +1,20 @@
-import "./App.css";
+import { Routes, Route } from "react-router-dom";
+import LoginForm from "./Pages/LoginForm";
+import StudentDashboard from "./Pages/studentdashboard";
+import AdminDashboard from "./Pages/AdminDashboard";
+import TeacherDashboard from "./Pages/TeacherDashboard";
+import SystemAdminDashboard from "./Pages/SystemAdminDashboard";
 
-function App() {
+export default function App() {
   return (
-    <div>
-      <h1>Hello, World!</h1>
-    </div>
+    <Routes>
+      {/* Login page */}
+      <Route path="/" element={<LoginForm />} />
+
+      <Route path="/student-dashboard" element={<StudentDashboard />} />
+      <Route path="/admin-dashboard" element={<AdminDashboard />} />
+      <Route path="/teacher-dashboard" element={<TeacherDashboard />} />
+      <Route path="/system-admin-dashboard" element={<SystemAdminDashboard />} />
+    </Routes>
   );
 }
-
-export default App;
