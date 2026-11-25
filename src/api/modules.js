@@ -1,4 +1,9 @@
 import { request } from "../auth/api";
+import {
+  createDefaultSlides,
+  createSamplePdfBlobUrl,
+  parsePptxFile,
+} from "../utils/moduleViewerUtils";
 
 // Flip VITE_USE_MODULES_API=true in .env once Laravel /api/modules endpoints are ready.
 const USE_BACKEND_API = import.meta.env.VITE_USE_MODULES_API === "true";
@@ -49,8 +54,28 @@ const INITIAL_MODULES = [
     file_name: "grade-10-science-q1.pdf",
     file_type: "PDF",
     file_size: "4.2 MB",
+    file_url: createSamplePdfBlobUrl("Grade 10 Science - Quarter 1: Earth and Space", "Science"),
     status: "Published",
     updated_at: "2026-11-20",
+  },
+  {
+    id: 2,
+    title: "Grade 10 Mathematics - Polynomial Functions & Sequences",
+    description: "Interactive presentation on arithmetic and geometric sequences with visual graph slides.",
+    grade_level: "Grade 10",
+    subject: "Mathematics",
+    file_name: "grade-10-math-sequences.pptx",
+    file_type: "PPTX",
+    file_size: "8.5 MB",
+    file_url: null,
+    slides: createDefaultSlides({
+      title: "Grade 10 Mathematics - Polynomial Functions & Sequences",
+      subject: "Mathematics",
+      grade_level: "Grade 10",
+      description: "Interactive presentation on arithmetic and geometric sequences with visual graph slides.",
+    }),
+    status: "Published",
+    updated_at: "2026-11-22",
   },
 ];
 
@@ -81,7 +106,7 @@ export function validateModuleFile(file) {
   return null;
 }
 
-export function buildModuleFormData(payload, { isUpdate = false } = {}) {
+export function buildModuleFormData(payload, { isUpdate = false, slides = null } = {}) {
   const formData = new FormData();
   formData.append("title", payload.title.trim());
   formData.append("description", payload.description.trim());
@@ -91,6 +116,11 @@ export function buildModuleFormData(payload, { isUpdate = false } = {}) {
 
   if (payload.file) {
     formData.append("file", payload.file);
+  }
+
+  const slidesToSend = slides ?? payload.slides;
+  if (Array.isArray(slidesToSend) && slidesToSend.length > 0) {
+    formData.append("slides", JSON.stringify(slidesToSend));
   }
 
   // Laravel parses multipart/form-data on POST with _method spoofing for updates.
@@ -111,26 +141,40 @@ export async function fetchModulesRequest() {
 }
 
 export async function createModuleRequest(payload) {
+  const file = payload.file;
+  const ext = file ? getFileExtension(file.name).replace(".", "").toUpperCase() : "PDF";
+  const isPpt = ext.startsWith("PPT");
+
+  let parsedSlides = null;
+  if (file && isPpt) {
+    parsedSlides = await parsePptxFile(file, payload);
+  } else if (isPpt) {
+    parsedSlides = createDefaultSlides(payload);
+  }
+
   if (USE_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
     const data = await request("/api/modules", {
       method: "POST",
-      body: buildModuleFormData(payload),
+      body: buildModuleFormData(payload, { slides: parsedSlides }),
     });
     return data.module ?? data.data;
   }
 
-  const file = payload.file;
-  const ext = getFileExtension(file.name).replace(".", "").toUpperCase();
+  const fileUrl = file ? URL.createObjectURL(file) : null;
+
   const created = {
     id: nextMockId++,
     title: payload.title.trim(),
     description: payload.description.trim(),
     grade_level: payload.grade_level,
     subject: payload.subject.trim(),
-    file_name: file.name,
+    file_name: file ? file.name : "module-file.pdf",
     file_type: ext || "PDF",
-    file_size: formatFileSize(file.size),
+    file_size: file ? formatFileSize(file.size) : "1.0 MB",
+    file_url: fileUrl,
+    raw_file: file,
+    slides: parsedSlides,
     status: payload.status,
     updated_at: new Date().toISOString().slice(0, 10),
   };
@@ -140,21 +184,38 @@ export async function createModuleRequest(payload) {
 }
 
 export async function updateModuleRequest(id, payload) {
+  const currentMod = mockModulesStore.find((m) => m.id === id);
+  const file = payload.file;
+  const ext = file
+    ? getFileExtension(file.name).replace(".", "").toUpperCase()
+    : currentMod
+      ? currentMod.file_type
+      : "PDF";
+  const isPpt = (ext || "").startsWith("PPT");
+
+  let parsedSlides = currentMod ? currentMod.slides : null;
+  if (file && isPpt) {
+    parsedSlides = await parsePptxFile(file, payload);
+  } else if (file && !isPpt) {
+    parsedSlides = null;
+  } else if (isPpt && !parsedSlides) {
+    parsedSlides = createDefaultSlides(payload);
+  }
+
   if (USE_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
     const data = await request(`/api/modules/${id}`, {
       method: "POST",
-      body: buildModuleFormData(payload, { isUpdate: true }),
+      body: buildModuleFormData(payload, { isUpdate: true, slides: parsedSlides }),
     });
     return data.module ?? data.data;
   }
 
+  const fileUrl = file ? URL.createObjectURL(file) : currentMod ? currentMod.file_url : null;
+
   let updatedModule = null;
   mockModulesStore = mockModulesStore.map((mod) => {
     if (mod.id !== id) return mod;
-
-    const file = payload.file;
-    const ext = file ? getFileExtension(file.name).replace(".", "").toUpperCase() : mod.file_type;
 
     updatedModule = {
       ...mod,
@@ -166,6 +227,9 @@ export async function updateModuleRequest(id, payload) {
       file_name: file ? file.name : mod.file_name,
       file_type: ext || mod.file_type,
       file_size: file ? formatFileSize(file.size) : mod.file_size,
+      file_url: fileUrl,
+      raw_file: file || mod.raw_file,
+      slides: parsedSlides,
       updated_at: new Date().toISOString().slice(0, 10),
     };
     return updatedModule;

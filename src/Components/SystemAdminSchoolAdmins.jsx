@@ -13,6 +13,8 @@ const STATUS_BADGE_STYLES = {
   Inactive: "bg-slate-100 text-slate-600",
 };
 
+const MIN_TABLE_ROWS = 8;
+
 const INITIAL_FORM_STATE = {
   name: "",
   school: "",
@@ -268,42 +270,13 @@ export default function SystemAdminSchoolAdmins() {
       </div>
 
       {/* School Admins Data Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[520px] flex flex-col">
         {isLoading ? (
-          <div className="p-16 text-center text-gray-500 text-sm font-medium">
+          <div className="p-16 flex-1 flex items-center justify-center text-gray-500 text-sm font-medium">
             Loading school admins…
           </div>
-        ) : filteredAdmins.length === 0 ? (
-          <div className="p-16 flex flex-col items-center justify-center text-center">
-            <span className="text-5xl mb-4">🏫</span>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">
-              {hasActiveFilters ? "No matching school admins found" : "No school admins created yet"}
-            </h3>
-            <p className="text-gray-500 text-sm mb-6 max-w-md">
-              {hasActiveFilters
-                ? "Try adjusting your search keywords or clearing the active status filter."
-                : "Add your first School Administrator account to assign them to a school campus."}
-            </p>
-            {hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-lg text-sm transition-colors cursor-pointer"
-              >
-                Clear Search &amp; Filters
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2.5 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm text-sm cursor-pointer"
-              >
-                + Add School Admin
-              </button>
-            )}
-          </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-left">
               <thead className="bg-gray-50/50 border-b border-gray-100">
                 <tr>
@@ -317,7 +290,7 @@ export default function SystemAdminSchoolAdmins() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredAdmins.map((admin) => (
-                  <tr key={admin.id} className="hover:bg-gray-50/50 transition-colors">
+                  <tr key={admin.id} className="hover:bg-gray-50/50 transition-colors h-[57px]">
                     <td className="px-6 py-4 font-semibold text-gray-800 text-sm whitespace-nowrap">
                       {admin.name}
                     </td>
@@ -355,6 +328,41 @@ export default function SystemAdminSchoolAdmins() {
                         Delete
                       </button>
                     </td>
+                  </tr>
+                ))}
+
+                {/* If filtered with no results, show search notice on row 1 */}
+                {filteredAdmins.length === 0 && hasActiveFilters && (
+                  <tr className="h-[57px]">
+                    <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-400">
+                      No matching school admins found.
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="text-rose-500 hover:text-rose-600 font-semibold ml-2 underline cursor-pointer"
+                      >
+                        Clear search
+                      </button>
+                    </td>
+                  </tr>
+                )}
+
+                {/* Fill empty rows to keep the white table extended */}
+                {Array.from({
+                  length: Math.max(
+                    0,
+                    MIN_TABLE_ROWS -
+                      filteredAdmins.length -
+                      (filteredAdmins.length === 0 && hasActiveFilters ? 1 : 0)
+                  ),
+                }).map((_, i) => (
+                  <tr key={`empty-${i}`} className="h-[57px]">
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
                   </tr>
                 ))}
               </tbody>
