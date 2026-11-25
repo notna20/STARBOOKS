@@ -15,7 +15,7 @@ function readCookie(name) {
   return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
 }
 
-async function request(path, options = {}) {
+export async function request(path, options = {}) {
   const method = options.method ?? "GET";
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
