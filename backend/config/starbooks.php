@@ -9,6 +9,12 @@ return [
             'password' => env('STARBOOKS_TEACHER_PASSWORD'),
         ],
         [
+            'name' => 'School Administrator',
+            'email' => 'schooladmin@school.edu.ph',
+            'role' => 'school_admin',
+            'password' => env('STARBOOKS_SCHOOL_ADMIN_PASSWORD'),
+        ],
+        [
             'name' => 'Student',
             'email' => 'student@school.edu.ph',
             'role' => 'student',

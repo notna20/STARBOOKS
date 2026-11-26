@@ -81,6 +81,12 @@ class AuthenticationTest extends TestCase
                 'password' => 'teacher-test-password',
             ],
             [
+                'name' => 'School Administrator',
+                'email' => 'schooladmin@school.edu.ph',
+                'role' => 'school_admin',
+                'password' => 'school-admin-test-password',
+            ],
+            [
                 'name' => 'Student',
                 'email' => 'student@school.edu.ph',
                 'role' => 'student',
@@ -97,7 +103,7 @@ class AuthenticationTest extends TestCase
         config(['starbooks.accounts' => $accounts]);
         (new PreprovisionedAccountsSeeder())->run();
 
-        $this->assertDatabaseCount('users', 3);
+        $this->assertDatabaseCount('users', 4);
 
         foreach ($accounts as $account) {
             $user = User::where('email', $account['email'])->firstOrFail();
@@ -106,5 +112,13 @@ class AuthenticationTest extends TestCase
             $this->assertTrue(Hash::check($account['password'], $user->password));
             $this->assertNotSame($account['password'], $user->password);
         }
+
+        $this->withHeader('Origin', 'http://localhost:5173')
+            ->postJson('/api/login', [
+                'email' => 'schooladmin@school.edu.ph',
+                'password' => 'school-admin-test-password',
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.role', 'school_admin');
     }
 }

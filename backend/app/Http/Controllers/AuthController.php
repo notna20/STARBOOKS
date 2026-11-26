@@ -21,10 +21,21 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $user = $request->user();
+        if ($user->role === 'school_admin' && $user->status === 'Inactive') {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return response()->json([
+                'message' => 'The provided credentials are incorrect.',
+            ], 422);
+        }
+
         $request->session()->regenerate();
 
         return response()->json([
-            'user' => $request->user()->only(['id', 'name', 'email', 'role']),
+            'user' => $user->only(['id', 'name', 'email', 'role']),
         ]);
     }
 

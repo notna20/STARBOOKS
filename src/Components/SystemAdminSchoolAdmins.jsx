@@ -138,6 +138,10 @@ export default function SystemAdminSchoolAdmins() {
       setFormError("Password is required when creating a new School Admin.");
       return;
     }
+    if (form.password && form.password.length < 12) {
+      setFormError("Password must be at least 12 characters.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
