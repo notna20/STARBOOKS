@@ -1,7 +1,7 @@
 import { request } from "../auth/api";
 import {
   createDefaultSlides,
-  createSamplePdfBlobUrl,
+  createSamplePdfBlob,
   parsePptxFile,
 } from "../utils/moduleViewerUtils";
 
@@ -54,7 +54,7 @@ const INITIAL_MODULES = [
     file_name: "grade-10-science-q1.pdf",
     file_type: "PDF",
     file_size: "4.2 MB",
-    file_url: createSamplePdfBlobUrl("Grade 10 Science - Quarter 1: Earth and Space", "Science"),
+    file_blob: createSamplePdfBlob("Grade 10 Science - Quarter 1: Earth and Space", "Science"),
     status: "Published",
     updated_at: "2026-11-20",
   },
@@ -79,9 +79,124 @@ const INITIAL_MODULES = [
   },
 ];
 
-// Frontend in-memory fallback store used while backend endpoints are not wired yet.
+const LOCAL_MODULES_DB = "starbooks-local-modules";
+const LOCAL_MODULES_STORE = "modules";
+let localModulesDbPromise;
+const localModuleUrls = new Map();
 let mockModulesStore = [...INITIAL_MODULES];
-let nextMockId = INITIAL_MODULES.length + 1;
+
+function openLocalModulesDb() {
+  if (localModulesDbPromise) return localModulesDbPromise;
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("Local module storage is unavailable in this browser."));
+  }
+
+  localModulesDbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(LOCAL_MODULES_DB, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(LOCAL_MODULES_STORE, {
+        keyPath: "id",
+        autoIncrement: true,
+      });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      localModulesDbPromise = null;
+      reject(request.error || new Error("Could not open local module storage."));
+    };
+  });
+
+  return localModulesDbPromise;
+}
+
+function waitForTransaction(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Local module storage failed."));
+    transaction.onabort = () => reject(transaction.error || new Error("Local module storage was interrupted."));
+  });
+}
+
+function toLocalModuleRecord(module) {
+  const metadata = { ...module };
+  delete metadata.file_url;
+  delete metadata.raw_file;
+  return {
+    ...metadata,
+    file_blob: module.file_blob || module.raw_file || null,
+  };
+}
+
+function getLocalModuleUrl(id, fileBlob) {
+  if (!fileBlob) return null;
+  if (!localModuleUrls.has(id)) {
+    localModuleUrls.set(id, URL.createObjectURL(fileBlob));
+  }
+  return localModuleUrls.get(id);
+}
+
+function replaceLocalModuleUrl(id, fileBlob) {
+  const previousUrl = localModuleUrls.get(id);
+  if (previousUrl) URL.revokeObjectURL(previousUrl);
+  localModuleUrls.delete(id);
+  return getLocalModuleUrl(id, fileBlob);
+}
+
+function releaseLocalModuleUrl(id) {
+  const url = localModuleUrls.get(id);
+  if (url) URL.revokeObjectURL(url);
+  localModuleUrls.delete(id);
+}
+
+async function readLocalModules() {
+  const db = await openLocalModulesDb();
+  const transaction = db.transaction(LOCAL_MODULES_STORE, "readwrite");
+  const store = transaction.objectStore(LOCAL_MODULES_STORE);
+  const request = store.getAll();
+  const transactionComplete = waitForTransaction(transaction);
+  let records = [];
+
+  request.onsuccess = () => {
+    records = request.result;
+    if (records.length === 0) {
+      records = INITIAL_MODULES.map(toLocalModuleRecord);
+      records.forEach((record) => store.add(record));
+    }
+  };
+
+  await transactionComplete;
+  return records;
+}
+
+async function createLocalModule(module) {
+  const db = await openLocalModulesDb();
+  const record = toLocalModuleRecord(module);
+  delete record.id;
+
+  const transaction = db.transaction(LOCAL_MODULES_STORE, "readwrite");
+  const request = transaction.objectStore(LOCAL_MODULES_STORE).add(record);
+  const transactionComplete = waitForTransaction(transaction);
+  const id = await new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not save the module locally."));
+  });
+  await transactionComplete;
+  return { ...record, id };
+}
+
+async function updateLocalModule(module) {
+  const db = await openLocalModulesDb();
+  const transaction = db.transaction(LOCAL_MODULES_STORE, "readwrite");
+  transaction.objectStore(LOCAL_MODULES_STORE).put(toLocalModuleRecord(module));
+  await waitForTransaction(transaction);
+}
+
+async function deleteLocalModule(id) {
+  const db = await openLocalModulesDb();
+  const transaction = db.transaction(LOCAL_MODULES_STORE, "readwrite");
+  transaction.objectStore(LOCAL_MODULES_STORE).delete(id);
+  await waitForTransaction(transaction);
+}
 
 export function formatFileSize(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
@@ -137,6 +252,11 @@ export async function fetchModulesRequest() {
     return data.modules ?? data.data ?? [];
   }
 
+  const records = await readLocalModules();
+  mockModulesStore = records.map((module) => ({
+    ...module,
+    file_url: getLocalModuleUrl(module.id, module.file_blob),
+  }));
   return [...mockModulesStore];
 }
 
@@ -161,10 +281,7 @@ export async function createModuleRequest(payload) {
     return data.module ?? data.data;
   }
 
-  const fileUrl = file ? URL.createObjectURL(file) : null;
-
   const created = {
-    id: nextMockId++,
     title: payload.title.trim(),
     description: payload.description.trim(),
     grade_level: payload.grade_level,
@@ -172,15 +289,19 @@ export async function createModuleRequest(payload) {
     file_name: file ? file.name : "module-file.pdf",
     file_type: ext || "PDF",
     file_size: file ? formatFileSize(file.size) : "1.0 MB",
-    file_url: fileUrl,
-    raw_file: file,
+    file_blob: file || null,
     slides: parsedSlides,
     status: payload.status,
     updated_at: new Date().toISOString().slice(0, 10),
   };
 
-  mockModulesStore = [created, ...mockModulesStore];
-  return created;
+  const saved = await createLocalModule(created);
+  const moduleWithUrl = {
+    ...saved,
+    file_url: getLocalModuleUrl(saved.id, saved.file_blob),
+  };
+  mockModulesStore = [moduleWithUrl, ...mockModulesStore];
+  return moduleWithUrl;
 }
 
 export async function updateModuleRequest(id, payload) {
@@ -211,29 +332,33 @@ export async function updateModuleRequest(id, payload) {
     return data.module ?? data.data;
   }
 
-  const fileUrl = file ? URL.createObjectURL(file) : currentMod ? currentMod.file_url : null;
-
   let updatedModule = null;
-  mockModulesStore = mockModulesStore.map((mod) => {
-    if (mod.id !== id) return mod;
+  const index = mockModulesStore.findIndex((mod) => mod.id === id);
+  if (index === -1) {
+    throw new Error("Module not found in local storage.");
+  }
 
-    updatedModule = {
-      ...mod,
-      title: payload.title.trim(),
-      description: payload.description.trim(),
-      grade_level: payload.grade_level,
-      subject: payload.subject.trim(),
-      status: payload.status,
-      file_name: file ? file.name : mod.file_name,
-      file_type: ext || mod.file_type,
-      file_size: file ? formatFileSize(file.size) : mod.file_size,
-      file_url: fileUrl,
-      raw_file: file || mod.raw_file,
-      slides: parsedSlides,
-      updated_at: new Date().toISOString().slice(0, 10),
-    };
-    return updatedModule;
-  });
+  const mod = mockModulesStore[index];
+  updatedModule = {
+    ...mod,
+    title: payload.title.trim(),
+    description: payload.description.trim(),
+    grade_level: payload.grade_level,
+    subject: payload.subject.trim(),
+    status: payload.status,
+    file_name: file ? file.name : mod.file_name,
+    file_type: ext || mod.file_type,
+    file_size: file ? formatFileSize(file.size) : mod.file_size,
+    file_blob: file || mod.file_blob,
+    slides: parsedSlides,
+    updated_at: new Date().toISOString().slice(0, 10),
+  };
+
+  await updateLocalModule(updatedModule);
+  if (file) {
+    updatedModule.file_url = replaceLocalModuleUrl(id, file);
+  }
+  mockModulesStore = mockModulesStore.map((item) => (item.id === id ? updatedModule : item));
 
   return updatedModule;
 }
@@ -244,6 +369,8 @@ export async function deleteModuleRequest(id) {
     return request(`/api/modules/${id}`, { method: "DELETE" });
   }
 
+  await deleteLocalModule(id);
+  releaseLocalModuleUrl(id);
   mockModulesStore = mockModulesStore.filter((mod) => mod.id !== id);
   return { deleted: true, id };
 }

@@ -192,7 +192,7 @@ export default function SystemAdminModules() {
       } else {
         const created = await createModuleRequest(form);
         setModules((prev) => [created, ...prev]);
-        setFeedbackMessage(`Uploaded "${created.title}" to DOST Library.`);
+        setFeedbackMessage(`Saved "${created.title}" on this device.`);
       }
       setIsFormOpen(false);
       setEditingModule(null);
@@ -475,8 +475,8 @@ export default function SystemAdminModules() {
           title={editingModule ? "Edit Module" : "Upload New Module"}
           subtitle={
             editingModule
-              ? "Update module metadata or replace the attached file."
-              : "Fill in module details and attach a .PDF, .PPT, or .PPTX file."
+              ? "Update module details or replace the file stored on this device."
+              : "Attach a .PDF, .PPT, or .PPTX file. Files are stored locally in this browser."
           }
           titleId="module-modal-title"
           onClose={closeFormModal}
@@ -664,7 +664,7 @@ export default function SystemAdminModules() {
                 disabled={isSubmitting}
                 className="px-6 py-2.5 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition-colors shadow-sm flex items-center gap-2 text-sm disabled:opacity-60 cursor-pointer"
               >
-                <span>{editingModule ? "💾" : "☁️"}</span>
+                <span>💾</span>
                 {isSubmitting
                   ? editingModule
                     ? "Saving..."
