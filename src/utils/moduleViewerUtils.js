@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import { parsePptxToSlides } from "./pptxParser";
 
 // Utility helpers for creating sample viewable files, extracting PPTX slides, and managing module blob URLs.
 
@@ -104,58 +104,14 @@ export function createDefaultSlides(module) {
   ];
 }
 
-// Extract XML slide texts from an uploaded .pptx (OpenXML ZIP archive) using JSZip
+// Extract visual slide elements & text from an uploaded .pptx (OpenXML ZIP archive)
 export async function parsePptxFile(file, moduleInfo = {}) {
   try {
-    const buffer = await file.arrayBuffer();
-    const zip = await JSZip.loadAsync(buffer);
-
-    const slidePaths = Object.keys(zip.files)
-      .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
-      .sort((a, b) => {
-        const numA = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
-        const numB = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
-        return numA - numB;
-      });
-
-    if (slidePaths.length > 0) {
-      const parser = new DOMParser();
-      const parsedSlides = [];
-
-      for (let idx = 0; idx < slidePaths.length; idx++) {
-        const xmlText = await zip.files[slidePaths[idx]].async("string");
-        const xmlDoc = parser.parseFromString(xmlText, "application/xml");
-
-        const paragraphs = Array.from(xmlDoc.getElementsByTagName("a:p"))
-          .map((pNode) =>
-            Array.from(pNode.getElementsByTagName("a:t"))
-              .map((tNode) => tNode.textContent || "")
-              .join("")
-              .trim()
-          )
-          .filter(Boolean);
-
-        const slideTitle = paragraphs[0] || `Slide ${idx + 1}`;
-        const points = paragraphs.slice(1);
-
-        parsedSlides.push({
-          slideNumber: idx + 1,
-          type: idx === 0 ? "title" : "content",
-          title: slideTitle,
-          subtitle:
-            idx === 0
-              ? moduleInfo.subject
-                ? `${moduleInfo.subject} • ${moduleInfo.grade_level || ""}`
-                : file.name
-              : `Slide ${idx + 1} of ${slidePaths.length}`,
-          badge: idx === 0 ? "Presentation Title" : `Slide ${idx + 1}`,
-          points:
-            points.length > 0
-              ? points
-              : [moduleInfo.description || "Slide content extracted from uploaded PowerPoint presentation."],
-        });
-      }
-
+    const parsedSlides = await parsePptxToSlides(file, {
+      ...moduleInfo,
+      title: moduleInfo.title || file?.name,
+    });
+    if (parsedSlides.length > 0) {
       return parsedSlides;
     }
   } catch (err) {

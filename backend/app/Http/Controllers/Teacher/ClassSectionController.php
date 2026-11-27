@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Http\Controllers\Teacher;
+
+use App\Http\Controllers\Controller;
+use App\Models\Announcement;
+use App\Models\ClassSection;
+use App\Models\SectionRoster;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ClassSectionController extends Controller
+{
+    public function index(Request $request)
+    {
+        $classes = ClassSection::query()
+            ->where('created_by', $request->user()->id)
+            ->withCount(['students', 'modules', 'announcements'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (ClassSection $section) => $this->classSummary($section))
+            ->values();
+
+        return response()->json([
+            'classes' => $classes,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'class_name' => ['required', 'string', 'max:255'],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer'],
+        ]);
+
+        $teacher = $request->user();
+
+        $section = DB::transaction(function () use ($validated, $teacher) {
+            $created = ClassSection::create([
+                'class_name' => trim($validated['class_name']),
+                'created_by' => $teacher->id,
+            ]);
+
+            $studentIds = $validated['student_ids'] ?? [];
+            if (! empty($studentIds)) {
+                $validStudentIds = User::query()
+                    ->where('role', 'student')
+                    ->whereIn('id', $studentIds)
+                    ->pluck('id');
+
+                foreach ($validStudentIds as $studentId) {
+                    SectionRoster::firstOrCreate(
+                        [
+                            'section_id' => $created->id,
+                            'user_id' => $studentId,
+                        ],
+                        [
+                            'enrolled_at' => now(),
+                        ]
+                    );
+                }
+            }
+
+            return $created;
+        });
+
+        $section->loadCount(['students', 'modules', 'announcements']);
+
+        return response()->json([
+            'class' => $this->classSummary($section),
+        ], 201);
+    }
+
+    public function show(Request $request, int $id)
+    {
+        $section = $this->findOwnedSection($request, $id);
+        $section->loadCount(['students', 'modules', 'announcements']);
+
+        $students = $section->students()
+            ->orderBy('users.email')
+            ->get()
+            ->map(fn (User $student) => [
+                'id' => $student->id,
+                'user_id' => $student->id,
+                'name' => $student->name,
+                'email' => $student->email,
+                'username' => $student->email,
+                'enrolled_at' => $student->pivot?->enrolled_at,
+            ])
+            ->values();
+
+        $announcements = Announcement::query()
+            ->where('section_id', $section->id)
+            ->with([
+                'author:id,name,email,role',
+                'module',
+                'comments' => fn ($q) => $q->orderBy('created_at')->orderBy('id'),
+                'comments.user:id,name,email,role',
+            ])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Announcement $announcement) => self::formatAnnouncement($announcement))
+            ->values();
+
+        $modules = $section->modules()
+            ->orderByDesc('section_module.assigned_at')
+            ->orderByDesc('section_module.id')
+            ->get()
+            ->map(function ($module) {
+                return array_merge($module->toModuleArray(), [
+                    'assigned_at' => $module->pivot?->assigned_at,
+                    'assigned_by' => $module->pivot?->assigned_by,
+                ]);
+            })
+            ->values();
+
+        return response()->json([
+            'class' => $this->classSummary($section),
+            'students' => $students,
+            'announcements' => $announcements,
+            'modules' => $modules,
+        ]);
+    }
+
+    public function attachStudents(Request $request, int $id)
+    {
+        $section = $this->findOwnedSection($request, $id);
+
+        $validated = $request->validate([
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer'],
+            'student_id' => ['nullable', 'integer'],
+        ]);
+
+        $requestedIds = $validated['student_ids'] ?? [];
+        if (! empty($validated['student_id'])) {
+            $requestedIds[] = $validated['student_id'];
+        }
+        $requestedIds = array_values(array_unique(array_filter($requestedIds)));
+
+        abort_if(empty($requestedIds), 422, 'Select at least one student to add.');
+
+        $validStudentIds = User::query()
+            ->where('role', 'student')
+            ->whereIn('id', $requestedIds)
+            ->pluck('id');
+
+        foreach ($validStudentIds as $studentId) {
+            SectionRoster::firstOrCreate(
+                [
+                    'section_id' => $section->id,
+                    'user_id' => $studentId,
+                ],
+                [
+                    'enrolled_at' => now(),
+                ]
+            );
+        }
+
+        $students = $section->students()
+            ->orderBy('users.email')
+            ->get()
+            ->map(fn (User $student) => [
+                'id' => $student->id,
+                'user_id' => $student->id,
+                'name' => $student->name,
+                'email' => $student->email,
+                'username' => $student->email,
+                'enrolled_at' => $student->pivot?->enrolled_at,
+            ])
+            ->values();
+
+        return response()->json([
+            'students' => $students,
+        ]);
+    }
+
+    public function detachStudent(Request $request, int $id, int $studentId)
+    {
+        $section = $this->findOwnedSection($request, $id);
+
+        $rosterEntry = SectionRoster::query()
+            ->where('section_id', $section->id)
+            ->where('user_id', $studentId)
+            ->firstOrFail();
+
+        $rosterEntry->delete();
+
+        return response()->noContent();
+    }
+
+    public function availableStudents()
+    {
+        $students = User::query()
+            ->where('role', 'student')
+            ->orderBy('email')
+            ->get()
+            ->map(fn (User $student) => [
+                'id' => $student->id,
+                'user_id' => $student->id,
+                'name' => $student->name,
+                'email' => $student->email,
+                'username' => $student->email,
+            ])
+            ->values();
+
+        return response()->json([
+            'students' => $students,
+        ]);
+    }
+
+    public static function formatAnnouncement(Announcement $announcement): array
+    {
+        return [
+            'id' => $announcement->id,
+            'announcement_id' => $announcement->id,
+            'section_id' => $announcement->section_id,
+            'type' => $announcement->type,
+            'body_text' => $announcement->body_text,
+            'module_id' => $announcement->module_id,
+            'module' => $announcement->module ? $announcement->module->toModuleArray() : null,
+            'author' => $announcement->author ? [
+                'id' => $announcement->author->id,
+                'name' => $announcement->author->name,
+                'email' => $announcement->author->email,
+                'role' => $announcement->author->role,
+            ] : null,
+            'created_at' => $announcement->created_at?->diffForHumans(),
+            'created_at_iso' => $announcement->created_at?->toIso8601String(),
+            'comments' => $announcement->comments->map(fn ($comment) => [
+                'id' => $comment->id,
+                'comment_id' => $comment->id,
+                'announcement_id' => $comment->announcement_id,
+                'comment_text' => $comment->comment_text,
+                'user' => $comment->user ? [
+                    'id' => $comment->user->id,
+                    'name' => $comment->user->name,
+                    'email' => $comment->user->email,
+                    'role' => $comment->user->role,
+                ] : null,
+                'created_at' => $comment->created_at?->diffForHumans(),
+                'created_at_iso' => $comment->created_at?->toIso8601String(),
+            ])->values(),
+        ];
+    }
+
+    private function findOwnedSection(Request $request, int $id): ClassSection
+    {
+        $section = ClassSection::findOrFail($id);
+
+        abort_unless(
+            (int) $section->created_by === (int) $request->user()->id,
+            403,
+            'You do not have permission to manage this class.'
+        );
+
+        return $section;
+    }
+
+    private function classSummary(ClassSection $section): array
+    {
+        return [
+            'id' => $section->id,
+            'section_id' => $section->id,
+            'class_name' => $section->class_name,
+            'created_by' => $section->created_by,
+            'students_count' => (int) ($section->students_count ?? 0),
+            'modules_count' => (int) ($section->modules_count ?? 0),
+            'announcements_count' => (int) ($section->announcements_count ?? 0),
+            'created_at' => $section->created_at?->toDateString(),
+        ];
+    }
+}

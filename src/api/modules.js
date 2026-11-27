@@ -5,8 +5,8 @@ import {
   parsePptxFile,
 } from "../utils/moduleViewerUtils";
 
-// Flip VITE_USE_MODULES_API=true in .env once Laravel /api/modules endpoints are ready.
-const USE_BACKEND_API = import.meta.env.VITE_USE_MODULES_API === "true";
+// Defaults to Laravel /api/system-admin/modules; set VITE_USE_MODULES_API=false to use browser IndexedDB fallback.
+const USE_BACKEND_API = import.meta.env.VITE_USE_MODULES_API !== "false";
 
 export const ALLOWED_MODULE_EXTENSIONS = [".pdf", ".ppt", ".pptx"];
 
@@ -235,7 +235,15 @@ export function buildModuleFormData(payload, { isUpdate = false, slides = null }
 
   const slidesToSend = slides ?? payload.slides;
   if (Array.isArray(slidesToSend) && slidesToSend.length > 0) {
-    formData.append("slides", JSON.stringify(slidesToSend));
+    const compactSlides = slidesToSend.map(({ slideNumber, type, title, subtitle, badge, points }) => ({
+      slideNumber,
+      type,
+      title,
+      subtitle,
+      badge,
+      points,
+    }));
+    formData.append("slides", JSON.stringify(compactSlides));
   }
 
   // Laravel parses multipart/form-data on POST with _method spoofing for updates.
@@ -248,7 +256,7 @@ export function buildModuleFormData(payload, { isUpdate = false, slides = null }
 
 export async function fetchModulesRequest() {
   if (USE_BACKEND_API) {
-    const data = await request("/api/modules");
+    const data = await request("/api/system-admin/modules");
     return data.modules ?? data.data ?? [];
   }
 
@@ -274,7 +282,7 @@ export async function createModuleRequest(payload) {
 
   if (USE_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
-    const data = await request("/api/modules", {
+    const data = await request("/api/system-admin/modules", {
       method: "POST",
       body: buildModuleFormData(payload, { slides: parsedSlides }),
     });
@@ -325,7 +333,7 @@ export async function updateModuleRequest(id, payload) {
 
   if (USE_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
-    const data = await request(`/api/modules/${id}`, {
+    const data = await request(`/api/system-admin/modules/${id}`, {
       method: "POST",
       body: buildModuleFormData(payload, { isUpdate: true, slides: parsedSlides }),
     });
@@ -366,7 +374,7 @@ export async function updateModuleRequest(id, payload) {
 export async function deleteModuleRequest(id) {
   if (USE_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
-    return request(`/api/modules/${id}`, { method: "DELETE" });
+    return request(`/api/system-admin/modules/${id}`, { method: "DELETE" });
   }
 
   await deleteLocalModule(id);

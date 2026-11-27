@@ -192,7 +192,7 @@ export default function SystemAdminModules() {
       } else {
         const created = await createModuleRequest(form);
         setModules((prev) => [created, ...prev]);
-        setFeedbackMessage(`Saved "${created.title}" on this device.`);
+        setFeedbackMessage(`Uploaded "${created.title}" to the shared module library.`);
       }
       setIsFormOpen(false);
       setEditingModule(null);
@@ -475,8 +475,8 @@ export default function SystemAdminModules() {
           title={editingModule ? "Edit Module" : "Upload New Module"}
           subtitle={
             editingModule
-              ? "Update module details or replace the file stored on this device."
-              : "Attach a .PDF, .PPT, or .PPTX file. Files are stored locally in this browser."
+              ? "Update module details or replace the file in the shared library."
+              : "Attach a .PDF, .PPT, or .PPTX file. Files are uploaded to the shared Starbooks library."
           }
           titleId="module-modal-title"
           onClose={closeFormModal}
