@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+/* The class settings control sits over a colorful card header, so keep it
+   visually distinct from the card action while preserving the compact icon. */
+[aria-label^="Class settings for"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+[aria-label^="Class settings for"] svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+[aria-label^="Class settings for"]:hover {
+  transform: scale(1.08) rotate(8deg);
+}
+

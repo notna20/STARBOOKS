@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\ClassSection;
+use App\Models\GradeAssignment;
 use App\Models\SectionRoster;
+use App\Models\StudentAssignmentGrade;
+use App\Models\StudentGradeSummary;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +129,29 @@ class ClassSectionController extends Controller
         ]);
     }
 
+    public function update(Request $request, int $id)
+    {
+        $section = $this->findOwnedSection($request, $id);
+        $validated = $request->validate([
+            'class_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $section->update(['class_name' => trim($validated['class_name'])]);
+        $section->loadCount(['students', 'modules', 'announcements']);
+
+        return response()->json([
+            'class' => $this->classSummary($section),
+        ]);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        $section = $this->findOwnedSection($request, $id);
+        $section->delete();
+
+        return response()->noContent();
+    }
+
     public function attachStudents(Request $request, int $id)
     {
         $section = $this->findOwnedSection($request, $id);
@@ -158,6 +184,30 @@ class ClassSectionController extends Controller
                 [
                     'enrolled_at' => now(),
                 ]
+            );
+
+            foreach (GradeAssignment::where('section_id', $section->id)->get() as $assignment) {
+                StudentAssignmentGrade::firstOrCreate(
+                    ['grade_assignment_id' => $assignment->id, 'student_id' => $studentId],
+                    ['raw_score' => null, 'converted_score' => 0, 'submission_status' => 'not_submitted']
+                );
+            }
+
+            $gradeCount = GradeAssignment::where('section_id', $section->id)->count();
+            $average = $gradeCount === 0 ? null : round(
+                (float) StudentAssignmentGrade::query()
+                    ->where('student_id', $studentId)
+                    ->whereHas('assignment', fn ($query) => $query->where('section_id', $section->id))
+                    ->with('assignment')
+                    ->get()
+                    ->avg(fn (StudentAssignmentGrade $grade) => $grade->raw_score === null
+                        ? 0
+                        : ((float) $grade->raw_score / (float) $grade->assignment->max_score) * 100),
+                2
+            );
+            StudentGradeSummary::updateOrCreate(
+                ['section_id' => $section->id, 'student_id' => $studentId],
+                ['overall_average' => $average]
             );
         }
 

@@ -1,12 +1,17 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\DataModuleController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SchoolAdmin\DataModuleController as SchoolAdminDataModuleController;
 use App\Http\Controllers\SchoolAdmin\UserController as SchoolAdminUserController;
 use App\Http\Controllers\SchoolAdminController;
+use App\Http\Controllers\Student\ClassController as StudentClassController;
 use App\Http\Controllers\Teacher\AnnouncementController as TeacherAnnouncementController;
+use App\Http\Controllers\Teacher\AssignmentController as TeacherAssignmentController;
 use App\Http\Controllers\Teacher\ClassSectionController as TeacherClassSectionController;
+use App\Http\Controllers\Teacher\GradesController as TeacherGradesController;
 use App\Http\Controllers\Teacher\SectionModuleController as TeacherSectionModuleController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -74,11 +79,21 @@ Route::middleware(['auth:sanctum', 'role:teacher'])
     ->prefix('teacher')
     ->group(function () {
         Route::get('/modules', [DataModuleController::class, 'published']);
+        Route::get('/assignments', [TeacherAssignmentController::class, 'index']);
+        Route::post('/assignments', [TeacherAssignmentController::class, 'store']);
+        Route::put('/assignments/{id}', [TeacherAssignmentController::class, 'update']);
+        Route::get('/assignments/{id}/submissions', [TeacherAssignmentController::class, 'submissions']);
+        Route::put('/assignments/{id}/submissions/{submissionId}/grade', [TeacherAssignmentController::class, 'gradeSubmission']);
         Route::get('/available-students', [TeacherClassSectionController::class, 'availableStudents']);
 
         Route::get('/classes', [TeacherClassSectionController::class, 'index']);
         Route::post('/classes', [TeacherClassSectionController::class, 'store']);
         Route::get('/classes/{id}', [TeacherClassSectionController::class, 'show']);
+        Route::get('/classes/{id}/grades', [TeacherGradesController::class, 'index']);
+        Route::post('/classes/{id}/grades/assignments', [TeacherGradesController::class, 'storeAssignment']);
+        Route::put('/classes/{id}/grades/students/{studentId}', [TeacherGradesController::class, 'saveStudentGrades']);
+        Route::put('/classes/{id}', [TeacherClassSectionController::class, 'update']);
+        Route::delete('/classes/{id}', [TeacherClassSectionController::class, 'destroy']);
         Route::post('/classes/{id}/students', [TeacherClassSectionController::class, 'attachStudents']);
         Route::delete('/classes/{id}/students/{studentId}', [TeacherClassSectionController::class, 'detachStudent']);
 
@@ -87,5 +102,33 @@ Route::middleware(['auth:sanctum', 'role:teacher'])
         Route::delete('/classes/{id}/modules/{moduleId}', [TeacherSectionModuleController::class, 'destroy']);
     });
 
+Route::middleware(['auth:sanctum', 'role:student'])
+    ->prefix('student')
+    ->group(function () {
+        Route::get('/assignments', [TeacherAssignmentController::class, 'studentIndex']);
+        Route::post('/assignments/{id}/submissions', [TeacherAssignmentController::class, 'submit']);
+    });
+
+Route::middleware(['auth:sanctum', 'role:student'])
+    ->get('/student/classes', [StudentClassController::class, 'index']);
+
+Route::middleware(['auth:sanctum', 'role:student'])
+    ->get('/student/classes/{classId}/modules', [StudentClassController::class, 'modules']);
+
+Route::middleware(['auth:sanctum', 'role:teacher,student'])
+    ->get('/classes/{classId}/assignments', [TeacherAssignmentController::class, 'classAssignments']);
+
 Route::middleware(['auth:sanctum', 'role:teacher,student'])
     ->post('/announcements/{id}/comments', [TeacherAnnouncementController::class, 'storeComment']);
+
+Route::middleware(['auth:sanctum', 'role:teacher,student'])->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::put('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::get('/messages/contacts', [DirectMessageController::class, 'contacts']);
+    Route::get('/messages', [DirectMessageController::class, 'conversations']);
+    Route::get('/messages/unread-count', [DirectMessageController::class, 'unreadCount']);
+    Route::get('/messages/{contactId}', [DirectMessageController::class, 'thread']);
+    Route::post('/messages/{contactId}', [DirectMessageController::class, 'send']);
+});

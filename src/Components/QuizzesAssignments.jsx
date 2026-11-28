@@ -1,7 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { fetchStudentAssignmentsRequest } from '../api/studentAssignments';
+import AssignmentSubmissionList from './AssignmentSubmissionList';
 
 export default function QuizzesAssignments() {
   const [activeTab, setActiveTab] = useState("Upcoming");
+  const [publishedAssignments, setPublishedAssignments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchStudentAssignmentsRequest()
+      .then((items) => active && setPublishedAssignments(items))
+      .catch(() => active && setPublishedAssignments([]));
+    return () => { active = false; };
+  }, []);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 font-sans">
@@ -25,6 +36,12 @@ export default function QuizzesAssignments() {
             Completed
           </button>
         </div>
+
+        {publishedAssignments.length > 0 && <section className="mb-8 space-y-3" aria-labelledby="class-assignments-title">
+          <div><h2 id="class-assignments-title" className="text-lg font-extrabold text-slate-900">Class assignments</h2><p className="mt-1 text-sm text-slate-500">Work assigned by your teachers.</p></div>
+          {publishedAssignments.map((assignment) => <article key={assignment.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-indigo-700">{assignment.type}</span><h3 className="mt-2 font-bold text-slate-900">{assignment.title}</h3><p className="mt-1 text-xs text-slate-500">{assignment.class_name}{assignment.module_title ? ` · ${assignment.module_title}` : ""}</p></div><span className="text-xs font-semibold text-slate-500">{assignment.due_date ? `Due ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(assignment.due_date))}` : "No due date"}</span></div>{assignment.instructions && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-600">{assignment.instructions}</p>}<p className="mt-3 text-xs font-semibold text-slate-500">Total points: {assignment.max_score}</p></article>)}
+        </section>}
+        <AssignmentSubmissionList assignments={publishedAssignments} onSubmitted={(assignmentId, submission) => setPublishedAssignments((items) => items.map((item) => item.id === assignmentId ? { ...item, submission } : item))} />
 
         {activeTab === "Upcoming" && (
           <>

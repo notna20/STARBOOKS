@@ -7,6 +7,7 @@ use App\Models\Announcement;
 use App\Models\ClassSection;
 use App\Models\CommentThread;
 use Illuminate\Http\Request;
+use App\Support\NotificationWriter;
 
 class AnnouncementController extends Controller
 {
@@ -33,6 +34,7 @@ class AnnouncementController extends Controller
         ]);
 
         $announcement->load(['author:id,name,email,role', 'module', 'comments.user:id,name,email,role']);
+        NotificationWriter::toClassStudents($section, 'announcement', 'Class announcement', $request->user()->name . ' posted an update in ' . $section->class_name, '/classes/' . $section->id);
 
         return response()->json([
             'announcement' => ClassSectionController::formatAnnouncement($announcement),
@@ -64,6 +66,12 @@ class AnnouncementController extends Controller
             'user_id' => $user->id,
             'comment_text' => trim($validated['comment_text']),
         ]);
+
+        if ($user->role === 'teacher') {
+            NotificationWriter::toClassStudents($section, 'comment', 'New class reply', $user->name . ' replied to a class post.', '/classes/' . $section->id, (int) $user->id);
+        } else {
+            NotificationWriter::toClassTeacher($section, 'comment', 'New student comment', $user->name . ' commented on a class post.', '/classes/' . $section->id);
+        }
 
         $comments = $announcement->comments()
             ->with('user:id,name,email,role')

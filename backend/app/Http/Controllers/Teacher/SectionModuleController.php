@@ -84,7 +84,15 @@ class SectionModuleController extends Controller
             ->where('module_id', $moduleId)
             ->firstOrFail();
 
-        $entry->delete();
+        DB::transaction(function () use ($section, $moduleId, $entry) {
+            Announcement::query()
+                ->where('section_id', $section->id)
+                ->where('type', 'module_assigned')
+                ->where('module_id', $moduleId)
+                ->delete();
+
+            $entry->delete();
+        });
 
         return response()->noContent();
     }

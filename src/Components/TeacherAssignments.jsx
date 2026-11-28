@@ -1,129 +1,112 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import { fetchClassAssignmentsRequest, fetchTeacherAssignmentsRequest, saveTeacherAssignmentRequest } from "../api/teacherClasses";
+import { fetchAssignmentSubmissionsRequest, gradeAssignmentSubmissionRequest } from "../api/assignmentSubmissions";
 
-export default function TeacherAssignments() {
+const TABS = ["To be checked", "Passed deadline", "Finished", "Drafts"];
+const CLASS_COLORS = ["bg-rose-100 text-rose-700", "bg-indigo-100 text-indigo-700", "bg-amber-100 text-amber-700", "bg-emerald-100 text-emerald-700"];
+const blankQuestion = () => ({ question_type: "multiple_choice", question_text: "", options: ["", ""], correct_option: null, points: 1 });
+const blankForm = () => ({ title: "", description: "", due_date: "", questions: [] });
+
+function classInitials(name = "") { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "CL"; }
+function formatDueDate(value) { if (!value) return "No due date"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
+function totalPoints(questions) { return questions.reduce((total, question) => total + (Number(question.points) || 0), 0); }
+function canPublish(form) { return Boolean(form.title.trim() && form.questions.length && form.questions.every((question) => question.question_text.trim() && Number(question.points) > 0 && (question.question_type === "essay" || (question.correct_option !== null && question.options[question.correct_option]?.trim())))); }
+
+export default function TeacherAssignments({ classes = [], classId = null, embedded = false }) {
   const [activeTab, setActiveTab] = useState("To be checked");
+  const [assignments, setAssignments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [classPickerOpen, setClassPickerOpen] = useState(false);
+  const [classSearch, setClassSearch] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const [creationType, setCreationType] = useState("assignment");
+  const [view, setView] = useState("list");
+  const [form, setForm] = useState(blankForm);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [reviewAssignment, setReviewAssignment] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [viewingAssignment, setViewingAssignment] = useState(null);
 
-  return (
-    <div className="p-8 max-w-5xl mx-auto h-full flex flex-col font-sans">
-      <h2 className="text-3xl font-bold text-slate-800 mb-6">Assignments & Quizzes</h2>
-      
-      {/* Header Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
-        <button 
-          onClick={() => setActiveTab("To be checked")}
-          className={`px-4 py-3 font-semibold ${activeTab === 'To be checked' ? 'text-gray-900 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
-          To be checked
-        </button>
-        <button 
-          onClick={() => setActiveTab("Passed deadline")}
-          className={`px-4 py-3 font-semibold relative ${activeTab === 'Passed deadline' ? 'text-gray-900 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
-          Passed deadline
-          <span className="absolute top-3 right-2 w-2 h-2 bg-red-500 rounded-full"></span>
-        </button>
-        <button 
-          onClick={() => setActiveTab("Finished")}
-          className={`px-4 py-3 font-semibold ${activeTab === 'Finished' ? 'text-gray-900 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
-          Finished
-        </button>
-      </div>
+  async function refreshAssignments() { const result = classId ? await fetchClassAssignmentsRequest(classId) : await fetchTeacherAssignmentsRequest(); setAssignments(result); return result; }
+  useEffect(() => { let active = true; (classId ? fetchClassAssignmentsRequest(classId) : fetchTeacherAssignmentsRequest()).then((items) => active && setAssignments(items)).catch((err) => active && setError(err.message || "Could not load assignments.")).finally(() => active && setLoading(false)); return () => { active = false; }; }, [classId]);
 
-      <div className="flex-1 overflow-y-auto">
-        {activeTab === "To be checked" && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-              <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
-                <h3 className="font-bold text-gray-800">Grade 10 - AB123</h3>
-                <span className="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded-md">24 Pending</span>
-              </div>
-              <div className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-                    <span className="text-xl">📝</span>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-800">Chapter 4: Cell Division Quiz</h4>
-                    <p className="text-xs text-gray-500">Due Yesterday at 11:59 PM</p>
-                  </div>
-                </div>
-                <button className="bg-slate-900 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-slate-800 transition-colors">
-                  Review Submissions
-                </button>
-              </div>
-              <div className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center">
-                    <span className="text-xl">✍️</span>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-800">Essay: The Impact of Climate Change</h4>
-                    <p className="text-xs text-gray-500">Due Tuesday at 10:00 AM</p>
-                  </div>
-                </div>
-                <button className="bg-slate-900 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-slate-800 transition-colors">
-                  Review Submissions
-                </button>
-              </div>
-            </div>
+  const selectedClass = classes.find((item) => String(item.id) === String(selectedClassId));
+  const filteredClasses = useMemo(() => { const term = classSearch.trim().toLowerCase(); return classes.filter((item) => !term || item.class_name.toLowerCase().includes(term)); }, [classes, classSearch]);
+  const points = totalPoints(form.questions);
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-              <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
-                <h3 className="font-bold text-gray-800">Grade 8 - CD456</h3>
-                <span className="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded-md">12 Pending</span>
-              </div>
-              <div className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-                    <span className="text-xl">📝</span>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-800">Newton's Laws Worksheet</h4>
-                    <p className="text-xs text-gray-500">Due Last Friday</p>
-                  </div>
-                </div>
-                <button className="bg-slate-900 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-slate-800 transition-colors">
-                  Review Submissions
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+  function beginCreation(type) { setCreationType(type); setSelectedClassId(classId ? String(classId) : ""); setClassSearch(""); setEditingId(null); setForm(blankForm()); setCreateMenuOpen(false); setView("creator"); setClassPickerOpen(!classId); }
+  function openDraft(item) {
+    setEditingId(item.id); setCreationType(item.type); setSelectedClassId(String(item.class_id));
+    setForm({ title: item.title ?? "", description: item.description ?? item.instructions ?? "", due_date: item.due_date ? new Date(item.due_date).toISOString().slice(0, 16) : "", questions: (item.questions ?? []).map((q) => { const options = q.options_json ?? q.options ?? q.choices ?? ["", ""]; return { question_type: q.question_type ?? "multiple_choice", question_text: q.question_text ?? q.prompt ?? "", options, correct_option: q.correct_option ?? Math.max(options.indexOf(q.answer_key), -1), points: Number(q.points ?? q.max_score ?? 1) }; }) });
+    setError(""); setView("creator");
+  }
+  function updateQuestion(index, key, value) { setForm((current) => ({ ...current, questions: current.questions.map((question, i) => i === index ? { ...question, [key]: value } : question) })); }
+  function updateOption(questionIndex, optionIndex, value) { setForm((current) => ({ ...current, questions: current.questions.map((q, i) => i === questionIndex ? { ...q, options: q.options.map((option, j) => j === optionIndex ? value : option), correct_option: q.correct_option === optionIndex && !value.trim() ? null : q.correct_option } : q) })); }
+  function duplicateQuestion(index) { setForm((current) => { const copy = { ...current.questions[index], options: [...current.questions[index].options] }; return { ...current, questions: [...current.questions.slice(0, index + 1), copy, ...current.questions.slice(index + 1)] }; }); }
 
-        {activeTab === "Passed deadline" && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-16 flex flex-col items-center justify-center">
-            <span className="text-5xl mb-4">⏳</span>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">No past due assignments left to check</h3>
-            <p className="text-gray-500">You're all caught up on older deadlines.</p>
-          </div>
-        )}
+  async function save(status) {
+    if (!selectedClass) { setError("Choose a class before saving this work."); return; }
+    if (status === "published" && !canPublish(form)) { setError("Add a title and at least one complete question. Each multiple-choice question needs a marked correct answer."); return; }
+    setSaving(true); setError("");
+    try {
+      await saveTeacherAssignmentRequest(editingId, { class_id: selectedClass.id, class_name: selectedClass.class_name, title: form.title.trim(), type: creationType, description: form.description, due_date: form.due_date || null, max_score: Math.max(points, 1), status, questions: form.questions.map((q) => ({ ...q, points: Number(q.points), options: q.question_type === "multiple_choice" ? q.options : [] })) });
+      await refreshAssignments(); setView("list"); setEditingId(null); setActiveTab(status === "draft" ? "Drafts" : "To be checked");
+    } catch (err) { setError(err.message || "Could not save this assignment."); } finally { setSaving(false); }
+  }
+  function discard() { if ((form.title.trim() || form.description.trim() || form.questions.length) && !window.confirm("Discard this work? Unsaved changes will be lost.")) return; setEditingId(null); setView("list"); setError(""); }
+  function editAssignment(item) { openDraft(item); }
+  function viewAssignment(item) { setViewingAssignment(item); }
+  async function openReview(item) { setError(""); setReviewAssignment(item); try { setSubmissions(await fetchAssignmentSubmissionsRequest(item.id)); } catch (err) { setError(err.message || "Could not load submissions."); setReviewAssignment(null); } }
+  async function saveReview(submission, scores) { await gradeAssignmentSubmissionRequest(reviewAssignment.id, submission.id, scores); setSubmissions((items) => items.map((row) => row.id === submission.id ? { ...row, ...submission, raw_score: scores.reduce((sum, score) => sum + (Number(score.manual_score) || Number(score.auto_score) || 0), 0), graded: true } : row)); }
 
-        {activeTab === "Finished" && (
-          <div className="space-y-4">
-            {[
-              { class: "Grade 10 - AB123", name: "Chapter 3: Photosynthesis Quiz", date: "Checked on Sep 25" },
-              { class: "Grade 8 - CD456", name: "Introduction to Motion", date: "Checked on Sep 20" },
-              { class: "Grade 7 - EF789", name: "Science Fair Proposal", date: "Checked on Sep 18" },
-            ].map((item, i) => (
-              <div key={i} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                    <span className="text-xl">✅</span>
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-gray-800">{item.name}</h4>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xs font-semibold bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{item.class}</span>
-                      <span className="text-xs text-gray-400">{item.date}</span>
-                    </div>
-                  </div>
-                </div>
-                <button className="text-indigo-600 font-bold text-sm hover:text-indigo-800">
-                  View Grades
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+  if (view === "creator") return <div className="min-h-full bg-slate-50 py-5"><div className="mx-auto w-full max-w-[1440px] px-6 lg:px-8">
+    <div className="mb-5 flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => setClassPickerOpen(true)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">← Back</button><span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">{creationType === "quiz" ? "New Quiz" : "New Assignment"}</span><span className="text-sm font-semibold text-slate-500">{selectedClass?.class_name}</span></div><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={discard} disabled={saving} className="rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Discard</button><button type="button" onClick={() => save("draft")} disabled={saving || !form.title.trim()} className="rounded-lg border border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">Save as Draft</button><button type="button" onClick={() => save("published")} disabled={saving || !canPublish(form)} className="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Assigning…" : "Assign"}</button></div></div>
+    {error && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <main className="space-y-5 lg:col-span-8">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">{creationType === "quiz" ? "Quiz details" : "Assignment details"}</p><h1 className="mt-1 text-xl font-extrabold text-slate-900">Details</h1></div><label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Title <span className="text-rose-600">*</span></span><input autoFocus maxLength={255} value={form.title} onChange={(e) => setForm((current) => ({ ...current, title: e.target.value }))} placeholder={creationType === "quiz" ? "e.g. Quiz 1: Module Review" : "e.g. Chapter 1 Worksheet"} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-base outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" /></label><label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Description</span><textarea rows={3} value={form.description} onChange={(e) => setForm((current) => ({ ...current, description: e.target.value }))} placeholder="Add a description or directions for this assignment/quiz..." className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" /></label></section>
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Questions</h2><p className="mt-1 text-xs text-slate-500">Set the answer key for multiple choice; essays are graded by the teacher.</p></div><button type="button" onClick={() => setForm((current) => ({ ...current, questions: [...current.questions, blankQuestion()] }))} className="rounded-lg border border-indigo-200 px-3.5 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-50">+ Add Question</button></div>
+          {!form.questions.length && <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">Add your first question to build this assignment.</p>}
+          {form.questions.map((question, index) => <article key={index} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><div className="flex flex-wrap items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-extrabold text-indigo-700">{index + 1}</span><input value={question.question_text} onChange={(e) => updateQuestion(index, "question_text", e.target.value)} placeholder="Question prompt" className="min-w-[180px] flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm"/><select value={question.question_type} onChange={(e) => updateQuestion(index, "question_type", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="multiple_choice">Multiple Choice</option><option value="essay">Text / Essay</option></select><label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">Points<input type="number" min="0.01" step="0.25" value={question.points} onChange={(e) => updateQuestion(index, "points", e.target.value)} className="w-16 rounded-lg border border-slate-200 px-2 py-2 text-sm"/></label><button type="button" title="Duplicate question" onClick={() => duplicateQuestion(index)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">⧉</button><button type="button" title="Delete question" onClick={() => setForm((current) => ({ ...current, questions: current.questions.filter((_, i) => i !== index) }))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50">×</button></div>
+            {question.question_type === "multiple_choice" ? <div className="space-y-2 pl-1 sm:pl-12">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${question.correct_option === optionIndex ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}><button type="button" aria-label={`Mark option ${optionIndex + 1} as correct`} aria-pressed={question.correct_option === optionIndex} onClick={() => updateQuestion(index, "correct_option", optionIndex)} className={`h-5 w-5 shrink-0 rounded-full border-2 ${question.correct_option === optionIndex ? "border-emerald-600 bg-emerald-600 ring-2 ring-emerald-100" : "border-slate-300"}`}/><input value={option} onChange={(e) => updateOption(index, optionIndex, e.target.value)} placeholder={`Option ${optionIndex + 1}`} className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none"/>{question.correct_option === optionIndex && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Correct Answer</span>}<button type="button" aria-label={`Remove option ${optionIndex + 1}`} disabled={question.options.length <= 2} onClick={() => setForm((current) => ({ ...current, questions: current.questions.map((q, i) => { if (i !== index) return q; const options = q.options.filter((_, j) => j !== optionIndex); return { ...q, options, correct_option: q.correct_option === optionIndex ? null : q.correct_option !== null && q.correct_option > optionIndex ? q.correct_option - 1 : q.correct_option }; }) }))} className="text-xl leading-none text-slate-400 hover:text-rose-600 disabled:opacity-30">×</button></div>)}<button type="button" onClick={() => updateQuestion(index, "options", [...question.options, ""])} className="text-sm font-semibold text-indigo-700 hover:underline">+ Add option</button></div> : <div className="flex flex-wrap items-center justify-between gap-3 pl-1 sm:pl-12"><div className="min-h-20 flex-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-400">Student will type their text/essay answer here...</div><span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">Manual Teacher Grading</span></div>}
+          </article>)}
+        </section>
+      </main>
+      <aside className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-6 lg:col-span-4"><div><h2 className="font-extrabold text-slate-900">Settings & Scoring</h2><p className="mt-1 text-xs text-slate-500">The class total is calculated from question points.</p></div><div><div className="mb-2 flex items-center justify-between"><span className="text-sm font-semibold text-slate-700">Assign to</span><button type="button" onClick={() => setClassPickerOpen(true)} className="text-xs font-bold text-indigo-700 hover:underline">Change class</button></div><span className="inline-flex max-w-full rounded-full bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-800"><span className="truncate">{selectedClass?.class_name}</span></span><p className="mt-2 text-xs text-slate-500">All enrolled students in this class</p></div><label className="block"><span className="mb-1.5 block text-sm font-semibold text-slate-700">Due date & time</span><input type="datetime-local" value={form.due_date} onChange={(e) => setForm((current) => ({ ...current, due_date: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"/></label><div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-4"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Total Items / Points</p><p className="mt-2 text-2xl font-extrabold text-slate-900">{form.questions.length} items</p><p className="mt-1 text-sm font-semibold text-slate-600">{points.toLocaleString()} points</p></div></aside>
     </div>
-  );
+  </div>{classPickerOpen && <ClassPickerModal classes={filteredClasses} search={classSearch} onSearch={setClassSearch} selectedClassId={selectedClassId} onSelect={(id) => setSelectedClassId(String(id))} mode={creationType} onCancel={() => { setClassPickerOpen(false); if (!selectedClassId && !editingId) setView("list"); }} onNext={() => { setClassPickerOpen(false); setView("creator"); }}/>}</div>;
+
+  if (view === "list") return <>
+    <AssignmentsList activeTab={activeTab} setActiveTab={setActiveTab} assignments={assignments} loading={loading} error={error} createMenuOpen={createMenuOpen} setCreateMenuOpen={setCreateMenuOpen} beginCreation={beginCreation} openDraft={openDraft} openReview={openReview} onEdit={editAssignment} onView={viewAssignment} embedded={embedded}/>
+    {viewingAssignment && <AssignmentViewModal assignment={viewingAssignment} onClose={() => setViewingAssignment(null)} onEdit={() => { setViewingAssignment(null); editAssignment(viewingAssignment); }}/>} 
+    {reviewAssignment && <ReviewModal assignment={reviewAssignment} submissions={submissions} onClose={() => setReviewAssignment(null)} onSave={saveReview}/>}
+  </>;
+
+  const visibleAssignments = assignments.filter((item) => activeTab === "Drafts" ? item.status === "draft" : activeTab === "Passed deadline" ? item.status === "published" && item.due_date && new Date(item.due_date) < new Date() : activeTab === "Finished" ? item.status === "published" && Number(item.students_count) > 0 && Number(item.submissions_count) >= Number(item.students_count) : item.status === "published" && (!item.due_date || new Date(item.due_date) >= new Date()) && !(Number(item.students_count) > 0 && Number(item.submissions_count) >= Number(item.students_count)));
+  return <div className="min-h-full bg-slate-50 px-4 py-7 sm:px-7"><div className="mx-auto w-full max-w-[1440px] px-2 lg:px-4"><div className="mb-6"><p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Teacher workspace</p><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Assignments & Quizzes</h1><p className="mt-2 text-sm text-slate-500">Create class work, save drafts, and track published assignments.</p></div>{error && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}<div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200"><nav aria-label="Assignment status" className="flex min-w-0 flex-wrap items-center gap-1">{TABS.map((tab) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className={`relative px-4 py-3 text-sm font-semibold transition ${activeTab === tab ? "text-indigo-800 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-indigo-600" : "text-slate-500 hover:text-slate-800"}`}>{tab}{tab === "Drafts" && assignments.filter((item) => item.status === "draft").length > 0 && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{assignments.filter((item) => item.status === "draft").length}</span>}</button>)}</nav><div className="relative mb-2 ml-auto"><button type="button" onClick={() => setCreateMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800">+ Create Assignment</button>{createMenuOpen && <div className="absolute right-0 top-12 z-20 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl"><button type="button" onClick={() => beginCreation("assignment")} className="block w-full px-4 py-3 text-left hover:bg-indigo-50"><span className="block text-sm font-bold text-slate-800">New Assignment</span><span className="mt-0.5 block text-xs text-slate-500">Task, worksheet, file, or text submission</span></button><button type="button" onClick={() => beginCreation("quiz")} className="block w-full border-t border-slate-100 px-4 py-3 text-left hover:bg-indigo-50"><span className="block text-sm font-bold text-slate-800">New Quiz</span><span className="mt-0.5 block text-xs text-slate-500">Build questions and answer keys</span></button></div>}</div></div>{loading ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Loading assignments…</div> : !visibleAssignments.length ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><h2 className="text-lg font-bold text-slate-800">{activeTab === "Drafts" ? "No saved drafts" : "No assignments to check"}</h2><p className="mt-1 text-sm text-slate-500">Published assignments for your classes will appear here.</p></div> : <div className="grid gap-3">{visibleAssignments.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-lg text-indigo-700">{item.type === "quiz" ? "?" : "▤"}</span><div className="min-w-0"><h2 className="truncate font-bold text-slate-900">{item.title}</h2><p className="mt-1 text-xs text-slate-500">{item.class_name} · {item.type === "quiz" ? "Quiz" : "Assignment"} · {item.status === "draft" ? "Draft" : formatDueDate(item.due_date)}</p></div></div><div className="flex gap-2">{item.status === "draft" ? <button type="button" onClick={() => openDraft(item)} className="rounded-lg border border-indigo-200 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Continue editing</button> : <button type="button" onClick={() => openReview(item)} className="rounded-lg border border-indigo-200 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Review Submissions</button>}</div></article>)}</div>}</div>{reviewAssignment && <ReviewModal assignment={reviewAssignment} submissions={submissions} onClose={() => setReviewAssignment(null)} onSave={saveReview}/>}</div>;
+}
+
+function AssignmentsList({ activeTab, setActiveTab, assignments, loading, error, createMenuOpen, setCreateMenuOpen, beginCreation, openDraft, openReview, onEdit, onView, embedded = false }) {
+  const visibleAssignments = assignments.filter((item) => activeTab === "Drafts" ? item.status === "draft" : activeTab === "Passed deadline" ? item.status === "published" && item.due_date && new Date(item.due_date) < new Date() : activeTab === "Finished" ? item.status === "published" && Number(item.students_count) > 0 && Number(item.submissions_count) >= Number(item.students_count) : item.status === "published" && (!item.due_date || new Date(item.due_date) >= new Date()) && !(Number(item.students_count) > 0 && Number(item.submissions_count) >= Number(item.students_count)));
+  return <div className={`${embedded ? "" : "min-h-full bg-slate-50 px-4 py-7 sm:px-7"}`}><div className={`${embedded ? "w-full" : "mx-auto w-full max-w-[1440px] px-2 lg:px-4"}`}><div className="mb-6">{!embedded && <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Teacher workspace</p>}<h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{embedded ? "Class assignments" : "Assignments & Quizzes"}</h1>{!embedded && <p className="mt-2 text-sm text-slate-500">Create class work, save drafts, and track published assignments.</p>}</div>{error && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}<div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200"><nav aria-label="Assignment status" className="flex min-w-0 flex-wrap items-center gap-1">{TABS.map((tab) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className={`relative px-4 py-3 text-sm font-semibold transition ${activeTab === tab ? "text-indigo-800 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-indigo-600" : "text-slate-500 hover:text-slate-800"}`}>{tab}{tab === "Drafts" && assignments.filter((item) => item.status === "draft").length > 0 && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600">{assignments.filter((item) => item.status === "draft").length}</span>}</button>)}</nav><div className="relative mb-2 ml-auto"><button type="button" onClick={() => embedded ? beginCreation("assignment") : setCreateMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800">+ Create Assignment</button>{createMenuOpen && <div className="absolute right-0 top-12 z-20 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl"><button type="button" onClick={() => beginCreation("assignment")} className="block w-full px-4 py-3 text-left hover:bg-indigo-50"><span className="block text-sm font-bold text-slate-800">New Assignment</span><span className="mt-0.5 block text-xs text-slate-500">Task, worksheet, file, or text submission</span></button><button type="button" onClick={() => beginCreation("quiz")} className="block w-full border-t border-slate-100 px-4 py-3 text-left hover:bg-indigo-50"><span className="block text-sm font-bold text-slate-800">New Quiz</span><span className="mt-0.5 block text-xs text-slate-500">Build questions and answer keys</span></button></div>}</div></div>{loading ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Loading assignments…</div> : !visibleAssignments.length ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><h2 className="text-lg font-bold text-slate-800">{activeTab === "Drafts" ? "No saved drafts" : "No assignments in this group"}</h2><p className="mt-1 text-sm text-slate-500">Assignments and quizzes for this class will appear here.</p></div> : <div className="grid gap-3">{visibleAssignments.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-lg text-indigo-700">{item.type === "quiz" ? "?" : "▤"}</span><div className="min-w-0"><h2 className="truncate font-bold text-slate-900">{item.title}</h2><p className="mt-1 text-xs text-slate-500">{embedded ? "" : `${item.class_name} · `}{item.type === "quiz" ? "Quiz" : "Assignment"} · {item.status === "draft" ? "Draft" : formatDueDate(item.due_date)} · {item.question_count ?? item.questions?.length ?? 0} items / {item.max_score} points</p>{item.status === "published" && <p className="mt-1 text-xs font-semibold text-slate-600">{item.submissions_count ?? 0} / {item.students_count ?? 0} submitted <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{Math.max(0, (item.students_count ?? 0) - (item.submissions_count ?? 0))} pending</span></p>}</div></div><div className="flex flex-wrap gap-2">{item.status === "draft" ? <button type="button" onClick={() => openDraft(item)} className="rounded-lg border border-indigo-200 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Continue editing</button> : <><button type="button" onClick={() => onView(item)} className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">View</button>{item.type === "quiz" && <button type="button" onClick={() => onEdit(item)} disabled={Number(item.submissions_count ?? 0) > 0} className="rounded-lg border border-indigo-200 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">Edit</button>}<button type="button" onClick={() => openReview(item)} className="rounded-lg border border-indigo-200 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50">Review Submissions</button></>}</div></article>)}</div>}</div></div>;
+}
+
+function AssignmentViewModal({ assignment, onClose, onEdit }) {
+  const questions = assignment.questions ?? [];
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><section role="dialog" aria-modal="true" aria-labelledby="view-assignment-title" className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-indigo-600">{assignment.type === "quiz" ? "Quiz" : "Assignment"} · {assignment.class_name}</p><h2 id="view-assignment-title" className="mt-1 text-2xl font-extrabold text-slate-900">{assignment.title}</h2><p className="mt-1 text-sm text-slate-500">{assignment.due_date ? `Due ${formatDueDate(assignment.due_date)}` : "No due date"} · {assignment.max_score} points</p></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl text-slate-500 hover:bg-slate-100">×</button></div>{(assignment.description || assignment.instructions) && <p className="mt-5 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{assignment.description ?? assignment.instructions}</p>}<div className="mt-6 space-y-4"><h3 className="font-bold text-slate-900">Questions ({questions.length})</h3>{questions.length ? questions.map((question, index) => { const options = question.options_json ?? question.options ?? question.choices ?? []; return <article key={question.id ?? index} className="rounded-xl border border-slate-200 p-4"><div className="flex justify-between gap-3"><p className="font-semibold text-slate-900">{index + 1}. {question.question_text ?? question.prompt}</p><span className="shrink-0 text-xs font-semibold text-slate-500">{question.points ?? question.max_score} pt</span></div>{question.question_type === "essay" ? <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-500">Text / Essay · Manual Teacher Grading</p> : <ol className="mt-3 space-y-2">{options.map((option, optionIndex) => <li key={optionIndex} className={`rounded-lg border px-3 py-2 text-sm ${Number(question.correct_option) === optionIndex ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-100 text-slate-700"}`}>{option}{Number(question.correct_option) === optionIndex && <span className="ml-2 text-xs font-bold">Correct answer</span>}</li>)}</ol>}</article>}) : <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">This item has no questions.</p>}</div><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Close</button>{assignment.type === "quiz" && Number(assignment.submissions_count ?? 0) === 0 && <button type="button" onClick={onEdit} className="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white">Edit quiz</button>}</div></section></div>;
+}
+
+function ReviewModal({ assignment, submissions, onClose, onSave }) {
+  const [scores, setScores] = useState({}); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
+  const setScore = (submissionId, questionId, value) => setScores((current) => ({ ...current, [`${submissionId}:${questionId}`]: value }));
+  async function save(submission) { setSaving(true); setError(""); try { const questionScores = (submission.answers ?? []).map((answer) => ({ question_id: answer.question_id, manual_score: scores[`${submission.id}:${answer.question_id}`] ?? answer.manual_score ?? null, auto_score: answer.auto_score })); await onSave(submission, questionScores); } catch (err) { setError(err.message || "Could not save grades."); } finally { setSaving(false); } }
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><section role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between"><div><h2 className="text-xl font-extrabold text-slate-900">Review Submissions</h2><p className="mt-1 text-sm text-slate-500">{assignment.title} · {submissions.length} submission{submissions.length === 1 ? "" : "s"}</p></div><button type="button" onClick={onClose} className="rounded-lg p-2 text-xl text-slate-500 hover:bg-slate-100">×</button></div>{error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{!submissions.length ? <p className="py-12 text-center text-sm text-slate-500">No student submissions yet.</p> : <div className="mt-5 space-y-4">{submissions.map((submission) => <article key={submission.id} className="rounded-xl border border-slate-200 p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="font-bold text-slate-900">{submission.student?.name ?? submission.student_name}</h3><p className="text-xs text-slate-500">{submission.student?.email ?? submission.username}</p></div><button type="button" disabled={saving} onClick={() => save(submission)} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Save grade</button></div><div className="mt-3 space-y-3">{(submission.answers ?? []).map((answer) => <div key={answer.question_id} className="rounded-lg bg-slate-50 p-3"><p className="text-sm font-semibold text-slate-800">{answer.question_text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{answer.essay_answer || answer.selected_text || "No response"}</p>{answer.question_type === "essay" ? <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">Manual score<input type="number" min="0" max={answer.points} step="0.25" value={scores[`${submission.id}:${answer.question_id}`] ?? answer.manual_score ?? ""} onChange={(e) => setScore(submission.id, answer.question_id, e.target.value)} className="w-24 rounded border border-slate-300 px-2 py-1"/> / {answer.points}</label> : <p className="mt-2 text-xs font-bold text-emerald-700">Auto-checked: {answer.auto_score} / {answer.points}</p>}</div>)}</div><p className="mt-3 text-right text-sm font-bold text-slate-700">Current score: {submission.raw_score ?? "Pending essay grading"} / {assignment.max_score}</p></article>)}</div>}</section></div>;
+}
+
+function ClassPickerModal({ classes, search, onSearch, selectedClassId, onSelect, mode, onCancel, onNext }) {
+  const noun = mode === "quiz" ? "a quiz" : "an assignment";
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}><section role="dialog" aria-modal="true" aria-labelledby="choose-class-title" className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"><div className="border-b border-slate-100 px-6 py-5"><p className="text-xs font-bold uppercase tracking-wider text-indigo-600">New {mode}</p><h2 id="choose-class-title" className="mt-1 text-xl font-extrabold text-slate-900">Choose a class where you'd like to create {noun}.</h2><input autoFocus type="search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search classes" className="mt-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"/></div><div className="min-h-32 flex-1 space-y-2 overflow-y-auto p-4">{!classes.length ? <p className="py-10 text-center text-sm text-slate-500">{search ? "No classes match your search." : "Create a class before assigning work."}</p> : classes.map((item, index) => <button key={item.id} type="button" onClick={() => onSelect(item.id)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${String(item.id) === String(selectedClassId) ? "border-indigo-400 bg-indigo-50 ring-2 ring-indigo-100" : "border-slate-200 hover:border-indigo-200 hover:bg-slate-50"}`}><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${CLASS_COLORS[index % CLASS_COLORS.length]}`}>{classInitials(item.class_name)}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-800">{item.class_name}</span><span className="mt-0.5 block text-xs text-slate-500">{item.students_count ?? 0} enrolled students</span></span>{String(item.id) === String(selectedClassId) && <span className="text-indigo-700">✓</span>}</button>)}</div><div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4"><button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button type="button" disabled={!selectedClassId} onClick={onNext} className="rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">Next</button></div></section></div>;
 }
