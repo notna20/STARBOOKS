@@ -1,329 +1,195 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faGear } from "@fortawesome/free-solid-svg-icons";
 import SettingsInterface from "../Components/SettingsInterface";
 import TeacherClassWorkspace from "../Components/TeacherClassWorkspace";
 import TeacherAssignments from "../Components/TeacherAssignments";
-import ModuleLibrary from "../Components/ModuleLibrary";
+import NotificationsInterface from "../Components/NotificationsInterface";
+import MessagingInterface from "../Components/MessagingInterface";
+import SchoolAdminModuleLibrary from "../Components/SchoolAdminModuleLibrary";
+import StudentPicker from "../Components/StudentPicker";
+import { ConfirmDeleteModal, ModalDialog } from "../Components/ModalDialog";
 import LogoutButton from "../Components/LogoutButton";
 import { useAuth } from "../auth/useAuth";
+import { useCollaborationBadges } from "../hooks/useCollaborationBadges";
+import { fetchTeacherClassRequest } from "../api/teacherClasses";
+import {
+  createTeacherClassRequest,
+  deleteTeacherClassRequest,
+  fetchAvailableStudentsRequest,
+  fetchTeacherClassesRequest,
+  fetchTeacherModulesRequest,
+  updateTeacherClassRequest,
+} from "../api/teacherClasses";
+
+const byPrefixAndName = { far: { gear: faGear } };
+
+const TABS = [
+  { id: "Notifications", icon: "🔔" },
+  { id: "Classes", icon: "🏫" },
+  { id: "Module Library", icon: "📚" },
+  { id: "Assignments", icon: "📋" },
+  { id: "Messages", icon: "💬" },
+];
 
 export default function TeacherDashboard() {
   const { user } = useAuth();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState("My Classes");
+  const badges = useCollaborationBadges();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState("Classes");
   const [selectedClass, setSelectedClass] = useState(null);
+  const [classes, setClasses] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [className, setClassName] = useState("");
+  const [selectedStudents, setSelectedStudents] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [editingClass, setEditingClass] = useState(null);
+  const [editClassName, setEditClassName] = useState("");
+  const [deletingClass, setDeletingClass] = useState(null);
+  const [classMenuOpen, setClassMenuOpen] = useState(null);
+  const [isManagingClass, setIsManagingClass] = useState(false);
 
-  const tabs = [
-    { id: "My Classes", icon: "🏫", label: "My Classes" },
-    { id: "Module Library", icon: "📚", label: "Module Library" },
-    { id: "Assignments", icon: "📋", label: "Assignments" },
-    { id: "Manage Student Progress", icon: "📊", label: "Student Progress" },
-    { id: "Messages", icon: "💬", label: "Messages" },
-  ];
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchTeacherClassesRequest(), fetchAvailableStudentsRequest()])
+      .then(([loadedClasses, loadedStudents]) => {
+        if (!active) return;
+        setClasses(loadedClasses);
+        setStudents(loadedStudents);
+      })
+      .catch((err) => active && setError(err instanceof Error ? err.message : "Could not load classes."))
+      .finally(() => active && setIsLoading(false));
+    return () => { active = false; };
+  }, []);
+
+  async function createClass(event) {
+    event.preventDefault();
+    if (!className.trim()) return;
+    setError("");
+    setIsSaving(true);
+    try {
+      const created = await createTeacherClassRequest(className.trim(), selectedStudents);
+      setClasses((current) => [created, ...current]);
+      setClassName("");
+      setSelectedStudents([]);
+      setIsCreateOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the class.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function openEditClass(item) {
+    setError("");
+    setEditClassName(item.class_name);
+    setEditingClass(item);
+  }
+
+  async function saveClassName(event) {
+    event.preventDefault();
+    const name = editClassName.trim();
+    if (!name || !editingClass) return;
+    setError("");
+    setIsManagingClass(true);
+    try {
+      const updated = await updateTeacherClassRequest(editingClass.id, name);
+      setClasses((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setEditingClass(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the class.");
+    } finally {
+      setIsManagingClass(false);
+    }
+  }
+
+  async function deleteClass() {
+    if (!deletingClass) return;
+    setError("");
+    setIsManagingClass(true);
+    try {
+      await deleteTeacherClassRequest(deletingClass.id);
+      setClasses((current) => current.filter((item) => item.id !== deletingClass.id));
+      setDeletingClass(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the class.");
+      setDeletingClass(null);
+    } finally {
+      setIsManagingClass(false);
+    }
+  }
+
+  function changeTab(id) {
+    setActiveTab(id);
+    setSelectedClass(null);
+  }
+
+  async function navigateFromNotification(target) {
+    const classId = target?.match(/\/classes\/(\d+)/)?.[1];
+    if (!classId) return;
+    let classItem = classes.find((item) => String(item.id) === classId);
+    if (!classItem) {
+      try { classItem = (await fetchTeacherClassRequest(classId)).class; }
+      catch { return; }
+    }
+    setSelectedClass({ ...classItem, initialTab: target.includes("/grades") ? "Grades" : target.includes("/assignments") ? "Assignments" : "Home" });
+    setActiveTab("Classes");
+  }
 
   return (
-    <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
-      {/* Collapsible Sidebar */}
-      <div
-        className={`flex flex-col bg-slate-900 text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
-          isSidebarOpen ? "w-64" : "w-0"
-        }`}
-      >
-        <div className="p-5 border-b border-white/10 flex items-center gap-3">
-          <img 
-            src="/src/assets/starbookslogo.svg" 
-            alt="Starbooks Logo" 
-            className="w-10 h-10 object-contain bg-white rounded-full p-1"
-          />
-          <span className="text-xl font-extrabold tracking-widest uppercase bg-gradient-to-r from-rose-400 to-orange-400 bg-clip-text text-transparent">
-            Starbooks
-          </span>
+    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans text-slate-900">
+      <aside className={`${sidebarOpen ? "w-64" : "w-0"} flex shrink-0 flex-col overflow-hidden bg-slate-900 text-white transition-[width] duration-300`}>
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+          <img src="/src/assets/starbookslogo.svg" alt="Starbooks Logo" className="h-10 w-10 rounded-full bg-white object-contain p-1" />
+          <span className="text-xl font-extrabold uppercase tracking-[0.18em] text-rose-400">Starbooks</span>
         </div>
-        <nav className="flex flex-col py-4 flex-1 gap-1">
-          {tabs.map((tab) => (
-            <a
-              key={tab.id}
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab(tab.id);
-              }}
-              className={`flex items-center gap-3 px-5 py-3 transition-colors duration-200 ${
-                activeTab === tab.id
-                  ? "bg-white/10 text-white font-bold border-l-4 border-rose-500"
-                  : "text-slate-300 font-medium border-l-4 border-transparent hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <span className="text-xl">{tab.icon}</span>
-              <span>{tab.label}</span>
-            </a>
-          ))}
-
-          <div className="mt-auto p-5 flex flex-col gap-3">
-            <button
-              onClick={() => setActiveTab("Settings")}
-              className={`w-full py-2.5 rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors ${
-                activeTab === "Settings" 
-                  ? "bg-white/20 text-white" 
-                  : "bg-white/5 hover:bg-white/10 text-white border border-white/10"
-              }`}
-            >
-              <span>⚙️</span> Settings
+        <nav className="flex flex-1 flex-col gap-1 py-4">
+          {[...TABS].sort((a, b) => ["Classes", "Notifications", "Module Library", "Assignments", "Messages"].indexOf(a.id) - ["Classes", "Notifications", "Module Library", "Assignments", "Messages"].indexOf(b.id)).map(({ id, icon }) => (
+            <button key={id} onClick={() => changeTab(id)} className={`flex items-center gap-3 border-l-4 px-5 py-3.5 text-left transition ${activeTab === id ? "border-rose-500 bg-white/10 font-bold text-white" : "border-transparent text-slate-300 hover:bg-white/5 hover:text-white"}`}>
+              <span className="text-xl">{icon}</span><span>{id}</span>{id === "Notifications" && badges.notifications > 0 && <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">{badges.notifications}</span>}{id === "Messages" && badges.messages > 0 && <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">{badges.messages}</span>}
             </button>
-            <LogoutButton
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
-            >
-              <span>🚪</span> Logout
-            </LogoutButton>
+          ))}
+          <div className="mt-auto space-y-3 p-5">
+            <button onClick={() => changeTab("Settings")} className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 font-semibold text-white hover:bg-white/10">⚙️ Settings</button>
+            <LogoutButton className="w-full rounded-lg bg-rose-600 py-2.5 font-semibold text-white shadow-lg shadow-rose-950/20 hover:bg-rose-700">🚪 Logout</LogoutButton>
           </div>
         </nav>
-      </div>
+      </aside>
 
-      {/* Main Content Wrapper */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
-        {/* Top Navigation Bar */}
-        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 z-10">
-          <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition-colors shadow-sm border border-slate-200/50"
-          >
-            ☰
-          </button>
-
-          <div className="flex-1 flex justify-center px-6">
-            <div className="relative w-full max-w-md">
-              <input 
-                type="text" 
-                placeholder="Search class sections, modules..." 
-                className="w-full pl-10 pr-4 py-2 bg-gray-100/80 border border-gray-200 rounded-full outline-none text-sm focus:ring-2 focus:ring-rose-400 focus:bg-white transition-all shadow-inner" 
-              />
-              <span className="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-gray-700 hover:text-rose-600 transition-colors">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
-                👤
-              </div>
-              <span className="hidden sm:inline-block">{user?.email}</span>
-            </button>
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/90 px-5 backdrop-blur sm:px-7">
+          <button onClick={() => setSidebarOpen((open) => !open)} aria-label="Toggle sidebar" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-700 hover:bg-slate-100">☰</button>
+          <div className="flex items-center gap-3"><span className="hidden text-right sm:block"><span className="block text-xs text-slate-500">Signed in as</span><span className="block max-w-56 truncate text-sm font-semibold text-slate-700">{user?.email}</span></span><span className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-rose-400 to-orange-400 text-white shadow-sm">👤</span></div>
         </header>
 
-        {/* Main Dashboard Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50/50">
-          {activeTab === "Settings" ? (
-            <SettingsInterface />
-          ) : activeTab === "My Classes" ? (
-            selectedClass ? (
-              <TeacherClassWorkspace 
-                classData={selectedClass} 
-                onBack={() => setSelectedClass(null)} 
-              />
-            ) : (
-            <div className="p-8 max-w-6xl mx-auto">
-              <h2 className="text-3xl font-bold text-slate-800 mb-8">My Classes</h2>
-              
-              <div className="mb-10">
-                <h3 className="text-xl font-bold text-gray-700 mb-4 flex items-center gap-2">
-                  <span className="text-rose-500">🛡️</span> Advisory Classes (Homeroom)
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-                    <div className="bg-gradient-to-r from-rose-500 to-orange-400 p-6 text-white">
-                      <h4 className="text-2xl font-extrabold mb-1">Grade 10 - AB123</h4>
-                      <p className="text-white/80 font-medium text-sm">34 Students</p>
-                    </div>
-                    <div className="p-6 flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-gray-600 mb-6">You are the primary homeroom advisor for this section. Manage overall announcements and roster here.</p>
-                      <div className="flex flex-col gap-2">
-                        <button onClick={() => setSelectedClass({ name: "Grade 10 - AB123", type: "Homeroom", students: 34, isAdvisory: true })} className="w-full bg-slate-900 text-white font-bold py-2 rounded-lg hover:bg-slate-800 transition-colors">
-                          Add Announcement
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+        <main className="flex-1 overflow-y-auto">
+          {activeTab === "Settings" ? <SettingsInterface /> : activeTab === "Classes" ? (
+            selectedClass ? <TeacherClassWorkspace classData={selectedClass} initialTab={selectedClass.initialTab} onBack={() => setSelectedClass(null)} /> : (
+              <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+                <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-rose-600">Your teaching space</p><h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Classes</h1><p className="mt-2 text-sm text-slate-500">Keep your classroom posts, learning modules, and students together.</p></div>
+                  <button onClick={() => { setError(""); setIsCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-800"> <span className="text-lg leading-none">+</span> Create Class</button>
                 </div>
-              </div>
-
-              <div>
-                <h3 className="text-xl font-bold text-gray-700 mb-4 flex items-center gap-2">
-                  <span className="text-indigo-500">📚</span> Subject Classes
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-                    <div className="bg-slate-800 p-6 text-white">
-                      <div className="flex justify-between items-start mb-1">
-                        <h4 className="text-2xl font-extrabold">Grade 8 - CD456</h4>
-                        <span className="bg-indigo-500 text-white text-xs font-bold px-2 py-1 rounded">Science</span>
-                      </div>
-                      <p className="text-slate-400 font-medium text-sm">28 Students</p>
-                    </div>
-                    <div className="p-6 flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-gray-600 mb-6">Manage learning modules, assignments, and announcements for this specific subject class.</p>
-                      <div className="flex flex-col gap-2">
-                        <button onClick={() => setSelectedClass({ name: "Grade 8 - CD456", type: "Subject: Science", students: 28, isAdvisory: false })} className="w-full bg-slate-900 text-white font-bold py-2 rounded-lg hover:bg-slate-800 transition-colors">
-                          Open Class Workspace
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-                    <div className="bg-slate-800 p-6 text-white">
-                      <div className="flex justify-between items-start mb-1">
-                        <h4 className="text-2xl font-extrabold">Grade 7 - EF789</h4>
-                        <span className="bg-indigo-500 text-white text-xs font-bold px-2 py-1 rounded">Science</span>
-                      </div>
-                      <p className="text-slate-400 font-medium text-sm">31 Students</p>
-                    </div>
-                    <div className="p-6 flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-gray-600 mb-6">Manage learning modules, assignments, and announcements for this specific subject class.</p>
-                      <div className="flex flex-col gap-2">
-                        <button onClick={() => setSelectedClass({ name: "Grade 7 - EF789", type: "Subject: Science", students: 31, isAdvisory: false })} className="w-full bg-slate-900 text-white font-bold py-2 rounded-lg hover:bg-slate-800 transition-colors">
-                          Open Class Workspace
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+                {error && <div role="alert" className="mb-5 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><span className="font-bold">!</span>{error}</div>}
+                {isLoading ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="h-48 animate-pulse rounded-2xl bg-white shadow-sm" />)}</div> : classes.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center shadow-sm"><span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-2xl">🏫</span><h2 className="text-lg font-bold text-slate-800">No classes yet</h2><p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">Create a class to start sharing announcements and official learning modules with your students.</p><button onClick={() => setIsCreateOpen(true)} className="mt-5 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700">Create your first class</button></div>
+                ) : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{classes.map((item, index) => <article key={item.id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-rose-200 hover:shadow-xl hover:shadow-slate-900/5"><button onClick={() => setSelectedClass(item)} className="block w-full text-left"><div className={`relative overflow-hidden px-6 pb-6 pt-16 text-white ${index % 3 === 1 ? "bg-linear-to-br from-indigo-700 to-slate-900" : index % 3 === 2 ? "bg-linear-to-br from-orange-500 to-rose-600" : "bg-linear-to-br from-rose-600 to-orange-400"}`}><span className="absolute -right-4 -top-10 text-8xl opacity-[0.12]">✦</span><span className="relative text-xs font-bold uppercase tracking-[0.16em] text-white/75">Classroom</span><h2 className="relative mt-3 line-clamp-2 text-2xl font-extrabold">{item.class_name}</h2><p className="relative mt-3 text-sm font-medium text-white/80">{item.students_count ?? 0} {item.students_count === 1 ? "student" : "students"}</p></div><div className="flex items-center justify-between px-5 py-4"><span className="text-xs font-medium text-slate-500">{item.modules_count ?? 0} modules · {item.announcements_count ?? 0} posts</span><span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-50 text-slate-500 transition group-hover:bg-rose-50 group-hover:text-rose-600">→</span></div></button><div className="absolute right-4 top-4 z-20"><button type="button" aria-label={`Class settings for ${item.class_name}`} aria-haspopup="menu" aria-expanded={classMenuOpen === item.id} onClick={() => setClassMenuOpen((current) => current === item.id ? null : item.id)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-white shadow-sm backdrop-blur transition hover:bg-white/25 focus:outline-none focus:ring-2 focus:ring-white" title="Class settings"><FontAwesomeIcon icon={byPrefixAndName.far['gear']} aria-hidden="true" className="h-5 w-5" /></button>{classMenuOpen === item.id && <div role="menu" aria-label={`${item.class_name} settings`} className="absolute right-0 top-11 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl"><button role="menuitem" onClick={() => { setClassMenuOpen(null); openEditClass(item); }} className="block w-full px-4 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50">Edit class name</button><button role="menuitem" onClick={() => { setClassMenuOpen(null); setError(""); setDeletingClass(item); }} className="block w-full px-4 py-2.5 text-left font-medium text-rose-600 hover:bg-rose-50">Delete class</button></div>}</div></article>)}</div>}
+              </section>
             )
-          ) : activeTab === "Module Library" ? (
-            <ModuleLibrary />
-          ) : activeTab === "Assignments" ? (
-            <TeacherAssignments />
-          ) : activeTab === "Manage Student Progress" ? (
-            <div className="p-8 max-w-6xl mx-auto">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-3xl font-bold text-slate-800">Student Progress</h2>
-                <button className="bg-white border border-gray-200 text-gray-700 font-bold py-2 px-6 rounded-lg hover:bg-gray-50 transition-colors shadow-sm flex items-center gap-2">
-                  <span>🖨️</span> Export / Print Progress Report
-                </button>
-              </div>
-
-              {/* Metrics Dashboard */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Class Average</h3>
-                  <p className="text-4xl font-extrabold text-slate-800">86%</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Total Assessments</h3>
-                  <p className="text-4xl font-extrabold text-slate-800">12</p>
-                </div>
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Needs Attention</h3>
-                  <p className="text-4xl font-extrabold text-rose-600">3 Students</p>
-                </div>
-              </div>
-
-              {/* Data Table */}
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <table className="w-full text-left">
-                  <thead className="bg-gray-50/50 border-b border-gray-100">
-                    <tr>
-                      <th className="px-6 py-4 text-sm font-bold text-gray-700">Student Name</th>
-                      <th className="px-6 py-4 text-sm font-bold text-gray-700">Assignments Completed</th>
-                      <th className="px-6 py-4 text-sm font-bold text-gray-700">Current Grade</th>
-                      <th className="px-6 py-4 text-sm font-bold text-gray-700 text-right">Trend</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {[
-                      { name: "John Doe", completed: "12/12", grade: "94%", trend: "📈" },
-                      { name: "Maria Garcia", completed: "11/12", grade: "88%", trend: "📈" },
-                      { name: "Sarah Connor", completed: "9/12", grade: "72%", trend: "📉" },
-                    ].map((s, i) => (
-                      <tr key={i} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="px-6 py-4 font-bold text-gray-800">{s.name}</td>
-                        <td className="px-6 py-4 text-sm text-gray-600">{s.completed}</td>
-                        <td className="px-6 py-4 font-bold text-slate-700">{s.grade}</td>
-                        <td className="px-6 py-4 text-right">{s.trend}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Empty State Mockup (Commented out logically to show conditional design) */}
-              {/* 
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-16 flex flex-col items-center justify-center">
-                <span className="text-4xl mb-4">📊</span>
-                <h3 className="text-xl font-bold text-gray-800 mb-2">No assessments have been taken yet</h3>
-                <p className="text-gray-500">Once students complete assignments, their metrics will appear here.</p>
-              </div> 
-              */}
-            </div>
-          ) : activeTab === "Messages" ? (
-            <div className="p-8 max-w-6xl mx-auto h-[80vh] flex flex-col">
-              <h2 className="text-3xl font-bold text-slate-800 mb-6">Messaging Interface</h2>
-              
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex-1 flex overflow-hidden">
-                {/* Inbox List */}
-                <div className="w-1/3 border-r border-gray-100 flex flex-col bg-gray-50/30">
-                  <div className="p-4 border-b border-gray-100 bg-white">
-                    <input type="text" placeholder="Search messages..." className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" />
-                  </div>
-                  <div className="flex-1 overflow-y-auto">
-                    {[
-                      { name: "Grade 10 - AB123", preview: "Don't forget the assignment due tomorrow...", time: "10:00 AM" },
-                      { name: "John Doe", preview: "Sir, I have a question regarding...", time: "Yesterday" },
-                      { name: "Maria Garcia", preview: "Thank you for the extension.", time: "Mon" },
-                    ].map((msg, i) => (
-                      <div key={i} className={`p-4 border-b border-gray-100 cursor-pointer ${i === 0 ? 'bg-white border-l-4 border-l-rose-500' : 'hover:bg-white border-l-4 border-l-transparent'}`}>
-                        <div className="flex justify-between items-start mb-1">
-                          <p className="font-bold text-sm text-gray-800">{msg.name}</p>
-                          <span className="text-[10px] text-gray-400 font-medium">{msg.time}</span>
-                        </div>
-                        <p className="text-xs text-gray-500 line-clamp-1">{msg.preview}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Composition Area */}
-                <div className="w-2/3 flex flex-col">
-                  <div className="p-4 border-b border-gray-100 flex items-center gap-4 bg-white">
-                    <label className="text-sm font-bold text-gray-700">To:</label>
-                    <select className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm bg-gray-50">
-                      <option>All Students (Grade 10 - AB123)</option>
-                      <option>John Doe</option>
-                      <option>Jane Smith</option>
-                    </select>
-                  </div>
-                  
-                  <div className="flex-1 p-6 bg-white overflow-y-auto flex flex-col gap-4">
-                    <div className="bg-rose-50 self-end p-4 rounded-2xl rounded-tr-sm max-w-[80%]">
-                      <p className="text-sm text-rose-900 leading-relaxed">
-                        Don't forget the assignment due tomorrow! Please make sure to review chapter 4 before submitting.
-                      </p>
-                      <p className="text-[10px] text-rose-400 mt-2 text-right">Today, 10:00 AM</p>
-                    </div>
-                  </div>
-
-                  <div className="p-4 border-t border-gray-100 bg-gray-50/50">
-                    <div className="flex flex-col gap-3">
-                      <textarea placeholder="Type an academic update or announcement..." className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-rose-400 outline-none text-sm resize-none h-24" />
-                      <div className="flex justify-end">
-                        <button className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2.5 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm flex items-center gap-2">
-                          <span>✉️</span> Send Message
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          ) : activeTab === "Notifications" ? <NotificationsInterface onNavigate={navigateFromNotification} /> : activeTab === "Messages" ? <MessagingInterface user={user} /> : activeTab === "Module Library" ? <SchoolAdminModuleLibrary fetchModules={fetchTeacherModulesRequest} /> : activeTab === "Assignments" ? <TeacherAssignments classes={classes} /> : (
+            <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><div className="rounded-2xl border border-slate-200 bg-white p-10 text-center"><span className="text-3xl">{activeTab === "Messages" ? "💬" : "📊"}</span><h1 className="mt-3 text-xl font-bold text-slate-800">{activeTab}</h1><p className="mt-2 text-sm text-slate-500">This area will appear here as classroom data becomes available.</p></div></div>
+          )}
         </main>
-
-        {/* Footer */}
-        <footer className="text-center py-4 bg-slate-900 text-slate-400 text-xs font-medium tracking-wide">
-          Starbooks prototype Restart 2026
-        </footer>
       </div>
+
+      {isCreateOpen && <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && !isSaving && setIsCreateOpen(false)}><form onSubmit={createClass} className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"><div className="flex items-start justify-between border-b border-slate-100 px-6 py-5"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-600">New classroom</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">Create a class</h2></div><button type="button" aria-label="Close" onClick={() => setIsCreateOpen(false)} className="rounded-lg px-2.5 py-1 text-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700">×</button></div><div className="space-y-5 overflow-y-auto px-6 py-5">{error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}<div><label htmlFor="class-name" className="mb-1.5 block text-sm font-semibold text-slate-700">Class name</label><input id="class-name" autoFocus value={className} onChange={(event) => setClassName(event.target.value)} placeholder="e.g. Grade 10 - AB123" className="w-full rounded-lg border border-slate-200 px-3.5 py-3 text-sm outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100" required maxLength={255} /></div><div><div className="mb-2"><h3 className="text-sm font-semibold text-slate-700">Add students <span className="font-normal text-slate-400">(optional)</span></h3><p className="mt-1 text-xs text-slate-500">Search by student name or email, then select one or more.</p></div><StudentPicker students={students} selectedIds={selectedStudents} onChange={setSelectedStudents} /></div></div><div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4"><button type="button" disabled={isSaving} onClick={() => setIsCreateOpen(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button disabled={isSaving || !className.trim()} className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? "Creating…" : "Create Class"}</button></div></form></div>}
+
+      {editingClass && <ModalDialog title="Edit class name" titleId="edit-class-title" subtitle="Update the name shown to you and your students." onClose={() => !isManagingClass && setEditingClass(null)} disabled={isManagingClass} maxWidthClass="max-w-md"><form onSubmit={saveClassName}><div className="space-y-2 p-6"><label htmlFor="edit-class-name" className="block text-sm font-semibold text-slate-700">Class name</label><input id="edit-class-name" autoFocus value={editClassName} onChange={(event) => setEditClassName(event.target.value)} maxLength={255} required className="w-full rounded-lg border border-slate-200 px-3.5 py-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}</div><div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50/50 px-6 py-4"><button type="button" disabled={isManagingClass} onClick={() => setEditingClass(null)} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button><button disabled={isManagingClass || !editClassName.trim()} className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50">{isManagingClass ? "Saving…" : "Save name"}</button></div></form></ModalDialog>}
+
+      {deletingClass && <ConfirmDeleteModal title={`Delete “${deletingClass.class_name}”?`} titleId="delete-class-title" description="This permanently removes the class, its student roster, assigned modules, announcements, and comments." confirmLabel="Delete class" isDeleting={isManagingClass} onCancel={() => !isManagingClass && setDeletingClass(null)} onConfirm={deleteClass} />}
     </div>
   );
 }

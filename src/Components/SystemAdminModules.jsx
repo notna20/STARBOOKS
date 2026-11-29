@@ -12,6 +12,7 @@ import {
   validateModuleFile,
 } from "../api/modules";
 import { ConfirmDeleteModal, ModalDialog } from "./ModalDialog";
+import ModuleContentModal from "./ModuleContentModal";
 
 const STATUS_BADGE_STYLES = {
   Published: "bg-green-100 text-green-700",
@@ -24,6 +25,8 @@ const FILE_BADGE_STYLES = {
   PPT: "bg-orange-50 text-orange-700 border-orange-200",
   PPTX: "bg-indigo-50 text-indigo-700 border-indigo-200",
 };
+
+const MIN_TABLE_ROWS = 8;
 
 const INITIAL_FORM_STATE = {
   title: "",
@@ -56,6 +59,9 @@ export default function SystemAdminModules() {
   // Delete confirmation modal state
   const [deletingModule, setDeletingModule] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Content viewer modal state (PDF and PPT/PPTX preview)
+  const [viewingModule, setViewingModule] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -186,7 +192,7 @@ export default function SystemAdminModules() {
       } else {
         const created = await createModuleRequest(form);
         setModules((prev) => [created, ...prev]);
-        setFeedbackMessage(`Uploaded "${created.title}" to DOST Library.`);
+        setFeedbackMessage(`Uploaded "${created.title}" to the shared module library.`);
       }
       setIsFormOpen(false);
       setEditingModule(null);
@@ -319,42 +325,13 @@ export default function SystemAdminModules() {
       </div>
 
       {/* Modules Data Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[520px] flex flex-col">
         {isLoading ? (
-          <div className="p-16 text-center text-gray-500 text-sm font-medium">
+          <div className="p-16 flex-1 flex items-center justify-center text-gray-500 text-sm font-medium">
             Loading modules…
           </div>
-        ) : filteredModules.length === 0 ? (
-          <div className="p-16 flex flex-col items-center justify-center text-center">
-            <span className="text-5xl mb-4">📚</span>
-            <h3 className="text-xl font-bold text-gray-800 mb-2">
-              {hasActiveFilters ? "No matching modules found" : "No modules uploaded yet"}
-            </h3>
-            <p className="text-gray-500 text-sm mb-6 max-w-md">
-              {hasActiveFilters
-                ? "Try adjusting your search keywords or clearing the active grade and status filters."
-                : "Upload your first master module (.PDF, .PPT, or .PPTX) to populate the DOST Library."}
-            </p>
-            {hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-lg text-sm transition-colors cursor-pointer"
-              >
-                Clear Search & Filters
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2.5 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm text-sm cursor-pointer"
-              >
-                + Upload Module
-              </button>
-            )}
-          </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-left">
               <thead className="bg-gray-50/50 border-b border-gray-100">
                 <tr>
@@ -368,9 +345,19 @@ export default function SystemAdminModules() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filteredModules.map((mod) => (
-                  <tr key={mod.id} className="hover:bg-gray-50/50 transition-colors">
+                  <tr key={mod.id} className="hover:bg-gray-50/50 transition-colors h-[57px]">
                     <td className="px-6 py-4 max-w-xs">
-                      <p className="font-semibold text-gray-800 text-sm">{mod.title}</p>
+                      <button
+                        type="button"
+                        onClick={() => setViewingModule(mod)}
+                        className="text-left font-semibold text-gray-800 hover:text-indigo-600 transition-colors text-sm cursor-pointer block group"
+                        title="Click to view module content"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span>{mod.title}</span>
+                          <span className="opacity-0 group-hover:opacity-100 text-indigo-500 text-xs transition-opacity">👁️</span>
+                        </span>
+                      </button>
                       <p className="text-xs text-gray-500 mt-1 line-clamp-1">{mod.description}</p>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -382,7 +369,12 @@ export default function SystemAdminModules() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewingModule(mod)}
+                        className="flex items-center gap-2 hover:bg-slate-100 p-1.5 -m-1.5 rounded-lg transition-colors text-left cursor-pointer group"
+                        title={`Click to preview ${mod.file_name}`}
+                      >
                         <span
                           className={`px-2 py-0.5 rounded border text-[10px] font-bold uppercase ${
                             FILE_BADGE_STYLES[mod.file_type] ?? "bg-gray-50 text-gray-700 border-gray-200"
@@ -391,12 +383,12 @@ export default function SystemAdminModules() {
                           {mod.file_type}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-gray-700 truncate max-w-[160px]" title={mod.file_name}>
+                          <p className="text-xs font-medium text-gray-700 group-hover:text-indigo-600 transition-colors truncate max-w-[160px]" title={mod.file_name}>
                             {mod.file_name}
                           </p>
                           <p className="text-[11px] text-gray-400">{mod.file_size}</p>
                         </div>
-                      </div>
+                      </button>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
@@ -411,6 +403,14 @@ export default function SystemAdminModules() {
                       {mod.updated_at}
                     </td>
                     <td className="px-6 py-4 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setViewingModule(mod)}
+                        className="text-emerald-600 hover:text-emerald-800 font-semibold mr-4 text-sm cursor-pointer"
+                        title="View and read module contents"
+                      >
+                        View
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(mod)}
@@ -428,6 +428,41 @@ export default function SystemAdminModules() {
                     </td>
                   </tr>
                 ))}
+
+                {/* If filtered with no results, show search notice on row 1 */}
+                {filteredModules.length === 0 && hasActiveFilters && (
+                  <tr className="h-[57px]">
+                    <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-400">
+                      No matching modules found.
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="text-rose-500 hover:text-rose-600 font-semibold ml-2 underline cursor-pointer"
+                      >
+                        Clear search &amp; filters
+                      </button>
+                    </td>
+                  </tr>
+                )}
+
+                {/* Fill empty rows to keep the white table extended */}
+                {Array.from({
+                  length: Math.max(
+                    0,
+                    MIN_TABLE_ROWS -
+                      filteredModules.length -
+                      (filteredModules.length === 0 && hasActiveFilters ? 1 : 0)
+                  ),
+                }).map((_, i) => (
+                  <tr key={`empty-${i}`} className="h-[57px]">
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -440,8 +475,8 @@ export default function SystemAdminModules() {
           title={editingModule ? "Edit Module" : "Upload New Module"}
           subtitle={
             editingModule
-              ? "Update module metadata or replace the attached file."
-              : "Fill in module details and attach a .PDF, .PPT, or .PPTX file."
+              ? "Update module details or replace the file in the shared library."
+              : "Attach a .PDF, .PPT, or .PPTX file. Files are uploaded to the shared Starbooks library."
           }
           titleId="module-modal-title"
           onClose={closeFormModal}
@@ -449,197 +484,197 @@ export default function SystemAdminModules() {
           maxWidthClass="max-w-2xl"
         >
           <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 overflow-hidden">
-              <div className="p-6 flex-1 overflow-y-auto flex flex-col gap-4">
-                {formError && (
-                  <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-4 py-2.5 rounded-lg">
-                    {formError}
-                  </div>
-                )}
+            <div className="p-6 flex-1 overflow-y-auto flex flex-col gap-4">
+              {formError && (
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-4 py-2.5 rounded-lg">
+                  {formError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Module Title
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Grade 10 Science - Quarter 1: Earth and Space"
+                  value={form.title}
+                  onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm font-medium text-gray-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Grade Level
+                  </label>
+                  <select
+                    value={form.grade_level}
+                    onChange={(e) => setForm((prev) => ({ ...prev, grade_level: e.target.value }))}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm"
+                  >
+                    {GRADE_LEVELS.map((grade) => (
+                      <option key={grade} value={grade}>
+                        {grade}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Module Title
+                    Subject
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Grade 10 Science - Quarter 1: Earth and Space"
-                    value={form.title}
-                    onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm font-medium text-gray-800"
+                    list="subject-suggestions"
+                    placeholder="e.g. Science"
+                    value={form.subject}
+                    onChange={(e) => setForm((prev) => ({ ...prev, subject: e.target.value }))}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
                   />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">
-                      Grade Level
-                    </label>
-                    <select
-                      value={form.grade_level}
-                      onChange={(e) => setForm((prev) => ({ ...prev, grade_level: e.target.value }))}
-                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm"
-                    >
-                      {GRADE_LEVELS.map((grade) => (
-                        <option key={grade} value={grade}>
-                          {grade}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">
-                      Subject
-                    </label>
-                    <input
-                      type="text"
-                      list="subject-suggestions"
-                      placeholder="e.g. Science"
-                      value={form.subject}
-                      onChange={(e) => setForm((prev) => ({ ...prev, subject: e.target.value }))}
-                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                    />
-                    <datalist id="subject-suggestions">
-                      {SUBJECT_SUGGESTIONS.map((subj) => (
-                        <option key={subj} value={subj} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">
-                      Status
-                    </label>
-                    <select
-                      value={form.status}
-                      onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm"
-                    >
-                      {MODULE_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <datalist id="subject-suggestions">
+                    {SUBJECT_SUGGESTIONS.map((subj) => (
+                      <option key={subj} value={subj} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Description
+                    Status
                   </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Enter module description (topics covered, quarter, learning objectives)..."
-                    value={form.description}
-                    onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm resize-none leading-relaxed"
-                  />
-                </div>
-
-                {/* File Dropzone & Selected File Preview */}
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Module File {editingModule ? "(Optional replacement)" : ""}
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ALLOWED_MODULE_EXTENSIONS.join(",")}
-                    onChange={(e) => {
-                      handleFileSelect(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                    className="hidden"
-                  />
-
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => fileInputRef.current?.click()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        fileInputRef.current?.click();
-                      }
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    className={`w-full border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center transition-colors cursor-pointer group ${
-                      isDragging
-                        ? "border-rose-400 bg-rose-50/70"
-                        : "border-gray-300 bg-gray-50 hover:bg-rose-50/50 hover:border-rose-400"
-                    }`}
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm"
                   >
-                    <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
-                      <span className="text-xl">📁</span>
-                    </div>
-                    <p className="text-sm font-bold text-gray-800 mb-1">
-                      Drag and drop module file here
-                    </p>
-                    <p className="text-xs text-gray-500 mb-3">
-                      or click to browse from your computer
-                    </p>
-                    <div className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
-                      Accepted formats: .PDF, .PPT, .PPTX
-                    </div>
-                  </div>
-
-                  {/* Selected / Current file indicator */}
-                  {(form.file || editingModule) && (
-                    <div className="mt-3 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span>📄</span>
-                        <span className="font-semibold text-gray-800 truncate">
-                          {form.file ? form.file.name : `Current: ${editingModule.file_name}`}
-                        </span>
-                        <span className="text-gray-400 whitespace-nowrap">
-                          ({form.file ? formatFileSize(form.file.size) : editingModule.file_size})
-                        </span>
-                      </div>
-                      {form.file && (
-                        <button
-                          type="button"
-                          onClick={() => setForm((prev) => ({ ...prev, file: null }))}
-                          className="text-red-600 hover:text-red-800 font-semibold ml-3 cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  )}
+                    {MODULE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={closeFormModal}
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors text-sm cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition-colors shadow-sm flex items-center gap-2 text-sm disabled:opacity-60 cursor-pointer"
-                >
-                  <span>{editingModule ? "💾" : "☁️"}</span>
-                  {isSubmitting
-                    ? editingModule
-                      ? "Saving..."
-                      : "Uploading..."
-                    : editingModule
-                      ? "Save Changes"
-                      : "Upload Module"}
-                </button>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Enter module description (topics covered, quarter, learning objectives)..."
+                  value={form.description}
+                  onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm resize-none leading-relaxed"
+                />
               </div>
-            </form>
+
+              {/* File Dropzone & Selected File Preview */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Module File {editingModule ? "(Optional replacement)" : ""}
+                </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ALLOWED_MODULE_EXTENSIONS.join(",")}
+                  onChange={(e) => {
+                    handleFileSelect(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  className={`w-full border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center transition-colors cursor-pointer group ${
+                    isDragging
+                      ? "border-rose-400 bg-rose-50/70"
+                      : "border-gray-300 bg-gray-50 hover:bg-rose-50/50 hover:border-rose-400"
+                  }`}
+                >
+                  <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
+                    <span className="text-xl">📁</span>
+                  </div>
+                  <p className="text-sm font-bold text-gray-800 mb-1">
+                    Drag and drop module file here
+                  </p>
+                  <p className="text-xs text-gray-500 mb-3">
+                    or click to browse from your computer
+                  </p>
+                  <div className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
+                    Accepted formats: .PDF, .PPT, .PPTX
+                  </div>
+                </div>
+
+                {/* Selected / Current file indicator */}
+                {(form.file || editingModule) && (
+                  <div className="mt-3 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-4 py-2.5 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span>📄</span>
+                      <span className="font-semibold text-gray-800 truncate">
+                        {form.file ? form.file.name : `Current: ${editingModule.file_name}`}
+                      </span>
+                      <span className="text-gray-400 whitespace-nowrap">
+                        ({form.file ? formatFileSize(form.file.size) : editingModule.file_size})
+                      </span>
+                    </div>
+                    {form.file && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, file: null }))}
+                        className="text-red-600 hover:text-red-800 font-semibold ml-3 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeFormModal}
+                disabled={isSubmitting}
+                className="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors text-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-6 py-2.5 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition-colors shadow-sm flex items-center gap-2 text-sm disabled:opacity-60 cursor-pointer"
+              >
+                <span>💾</span>
+                {isSubmitting
+                  ? editingModule
+                    ? "Saving..."
+                    : "Uploading..."
+                  : editingModule
+                    ? "Save Changes"
+                    : "Upload Module"}
+              </button>
+            </div>
+          </form>
         </ModalDialog>
       )}
 
@@ -659,6 +694,14 @@ export default function SystemAdminModules() {
           isDeleting={isDeleting}
           onCancel={() => setDeletingModule(null)}
           onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {/* Module Content Viewer Modal (PDF & PPT/PPTX) */}
+      {viewingModule && (
+        <ModuleContentModal
+          module={viewingModule}
+          onClose={() => setViewingModule(null)}
         />
       )}
     </div>

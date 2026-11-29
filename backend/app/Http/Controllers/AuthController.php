@@ -10,12 +10,23 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
-        $credentials['email'] = strtolower($credentials['email']);
+        $credentials['email'] = strtolower(trim($credentials['email']));
 
         if (! Auth::attempt($credentials)) {
+            return response()->json([
+                'message' => 'The provided credentials are incorrect.',
+            ], 422);
+        }
+
+        $user = $request->user();
+        if ($user->role === 'school_admin' && $user->status === 'Inactive') {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return response()->json([
                 'message' => 'The provided credentials are incorrect.',
             ], 422);
@@ -24,7 +35,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return response()->json([
-            'user' => $request->user()->only(['id', 'name', 'email', 'role']),
+            'user' => $user->only(['id', 'name', 'email', 'role']),
         ]);
     }
 

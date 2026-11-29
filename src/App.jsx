@@ -9,7 +9,7 @@ import SystemAdminDashboard from "./Pages/SystemAdminDashboard";
 const DASHBOARD_PATHS = {
   student: "/student-dashboard",
   teacher: "/teacher-dashboard",
-  school_admin: "/admin-dashboard",
+  school_admin: "/school-admin",
   system_admin: "/system-admin-dashboard",
 };
 
@@ -72,6 +72,14 @@ export default function App() {
       />
       <Route
         path="/admin-dashboard"
+        element={
+          <ProtectedRoute role="school_admin">
+            <AdminDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/school-admin"
         element={
           <ProtectedRoute role="school_admin">
             <AdminDashboard />

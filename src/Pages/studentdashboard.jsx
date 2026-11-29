@@ -1,152 +1,55 @@
 import { useState } from "react";
 import QuizzesAssignments from "../Components/QuizzesAssignments";
 import StudentLanding from "../Components/StudentLanding";
-import SubjectAnnouncements from "../Components/SubjectAnnouncements";
+import StudentClassWorkspace from "../Components/StudentClassWorkspace";
 import MessagingInterface from "../Components/MessagingInterface";
-import StudyBuddy from "../Components/StudyBuddy";
+import NotificationsInterface from "../Components/NotificationsInterface";
 import ModuleLibrary from "../Components/ModuleLibrary";
 import SettingsInterface from "../Components/SettingsInterface";
 import LogoutButton from "../Components/LogoutButton";
 import { useAuth } from "../auth/useAuth";
+import { useCollaborationBadges } from "../hooks/useCollaborationBadges";
+import { fetchStudentClassesRequest } from "../api/studentClasses";
+
+const NAVIGATION = [
+  { id: "Classes", icon: "🏫" },
+  { id: "Notifications", icon: "🔔" },
+  { id: "Module Library", icon: "📚" },
+  { id: "Assignments", icon: "📝" },
+  { id: "Messages", icon: "💬" },
+];
 
 export default function StudentDashboard() {
   const { user } = useAuth();
+  const badges = useCollaborationBadges();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState("Home");
-  const [selectedSubject, setSelectedSubject] = useState(null);
+  const [activeTab, setActiveTab] = useState("Classes");
+  const [selectedClass, setSelectedClass] = useState(null);
 
-  return (
-    <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
-      {/* Collapsible Sidebar */}
-      <div
-        className={`flex flex-col bg-slate-900 text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
-          isSidebarOpen ? "w-64" : "w-0"
-        }`}
-      >
-        <div className="p-5 border-b border-white/10 flex items-center gap-3">
-          <img 
-            src="/src/assets/starbookslogo.svg" 
-            alt="Starbooks Logo" 
-            className="w-10 h-10 object-contain bg-white rounded-full p-1"
-          />
-          <span className="text-xl font-extrabold tracking-widest uppercase bg-gradient-to-r from-rose-400 to-orange-400 bg-clip-text text-transparent">
-            Starbooks
-          </span>
-        </div>
-        <nav className="flex flex-col py-4 flex-1 gap-1">
-          {[
-            { id: "Home", icon: "🏠", label: "Home" },
-            { id: "Module Library", icon: "📖", label: "Module Library" },
-            { id: "Assignments", icon: "📋", label: "Assignments" },
-            { id: "Study Buddy", icon: "✨", label: "Study Buddy" },
-            { id: "Messaging", icon: "💬", label: "Messaging" },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <a
-                key={tab.id}
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setActiveTab(tab.id);
-                  setSelectedSubject(null);
-                }}
-                className={`flex items-center gap-3 px-5 py-3 transition-colors duration-200 ${
-                  isActive 
-                    ? "bg-white/10 text-white font-bold border-l-4 border-rose-500" 
-                    : "text-slate-300 font-medium border-l-4 border-transparent hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <span className="text-xl">{tab.icon}</span>
-                <span>{tab.label}</span>
-              </a>
-            );
-          })}
-          
-          <div className="mt-auto p-5 flex flex-col gap-3">
-            <button
-              onClick={() => setActiveTab("Settings")}
-              className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors"
-            >
-              <span>⚙️</span> Settings
-            </button>
-            <LogoutButton
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
-            >
-              <span>🚪</span> Logout
-            </LogoutButton>
-          </div>
-        </nav>
-      </div>
+  async function navigateFromNotification(target) {
+    const classId = target?.match(/\/classes\/(\d+)/)?.[1];
+    if (!classId) return;
+    try {
+      const classes = await fetchStudentClassesRequest();
+      const selected = classes.find((item) => String(item.id) === classId);
+      if (selected) {
+        setSelectedClass({ ...selected, initialTab: target.includes("/assignments") ? "Assignments" : "Home" });
+        setActiveTab("Classes");
+      }
+    } catch { /* Keep the notifications screen open if the class is no longer available. */ }
+  }
 
-      {/* Main Content Wrapper */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
-        {/* Top Navigation Bar */}
-        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 z-10">
-          {/* Sidebar Toggle Button */}
-          <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition-colors shadow-sm border border-slate-200/50"
-          >
-            ☰
-          </button>
+  function changeTab(id) { setActiveTab(id); setSelectedClass(null); }
 
-          {/* Search Bar */}
-          <div className="flex-1 flex justify-center px-6">
-            <div className="relative w-full max-w-md">
-              <input 
-                type="text" 
-                placeholder="Search class sections, modules..." 
-                className="w-full pl-10 pr-4 py-2 bg-gray-100/80 border border-gray-200 rounded-full outline-none text-sm focus:ring-2 focus:ring-rose-400 focus:bg-white transition-all shadow-inner" 
-              />
-              <span className="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
-            </div>
-          </div>
-
-          {/* Profile */}
-          <div className="flex items-center gap-3">
-            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-gray-700 hover:text-rose-600 transition-colors">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
-                👤
-              </div>
-              <span className="hidden sm:inline-block">{user?.email}</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Main Dashboard Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50/50">
-          {selectedSubject ? (
-            <SubjectAnnouncements subject={selectedSubject} onBack={() => setSelectedSubject(null)} />
-          ) : activeTab === "Assignments" ? (
-            <QuizzesAssignments />
-          ) : activeTab === "Messaging" ? (
-            <MessagingInterface />
-          ) : activeTab === "Study Buddy" ? (
-            <StudyBuddy />
-          ) : activeTab === "Module Library" ? (
-            <ModuleLibrary />
-          ) : activeTab === "Settings" ? (
-            <SettingsInterface />
-          ) : activeTab === "Home" ? (
-            <StudentLanding onSelectSubject={setSelectedSubject} />
-          ) : (
-            <div className="p-8">
-              <h2 className="text-3xl font-bold text-slate-800 mb-6">Welcome to Starbooks!</h2>
-              <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-                <p className="text-gray-600 text-lg leading-relaxed">
-                  We're glad to have you here. Use the sidebar menu to navigate through your announcements, learning activities, and course feed. If you need any help finding your way around, feel free to ask the AI guide!
-                </p>
-              </div>
-            </div>
-          )}
-        </main>
-
-        {/* Footer */}
-        <footer className="text-center py-4 bg-slate-900 text-slate-400 text-xs font-medium tracking-wide">
-          Starbooks prototype Restart 2026
-        </footer>
-      </div>
+  return <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans">
+    <aside className={`${isSidebarOpen ? "w-64" : "w-0"} flex shrink-0 flex-col overflow-hidden bg-slate-900 text-white transition-[width] duration-300`}>
+      <div className="flex items-center gap-3 border-b border-white/10 p-5"><img src="/src/assets/starbookslogo.svg" alt="Starbooks Logo" className="h-10 w-10 rounded-full bg-white object-contain p-1"/><span className="text-xl font-extrabold uppercase tracking-[0.18em] text-rose-400">Starbooks</span></div>
+      <nav className="flex flex-1 flex-col gap-1 py-4">{NAVIGATION.map(({ id, icon }) => <button key={id} type="button" onClick={() => changeTab(id)} className={`flex items-center gap-3 border-l-4 px-5 py-3.5 text-left transition ${activeTab === id ? "border-rose-500 bg-white/10 font-bold text-white" : "border-transparent text-slate-300 hover:bg-white/5 hover:text-white"}`}><span className="text-xl">{icon}</span><span>{id}</span>{id === "Notifications" && badges.notifications > 0 && <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">{badges.notifications}</span>}{id === "Messages" && badges.messages > 0 && <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">{badges.messages}</span>}</button>)}
+        <div className="mt-auto space-y-3 p-5"><button type="button" onClick={() => changeTab("Settings")} className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 font-semibold text-white hover:bg-white/10">⚙️ Settings</button><LogoutButton className="w-full rounded-lg bg-rose-600 py-2.5 font-semibold text-white shadow-lg shadow-rose-900/20 hover:bg-rose-700">🚪 Logout</LogoutButton></div>
+      </nav>
+    </aside>
+    <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden"><header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/90 px-5 backdrop-blur sm:px-7"><button type="button" onClick={() => setIsSidebarOpen((open) => !open)} aria-label="Toggle sidebar" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-700 hover:bg-slate-100">☰</button><div className="flex items-center gap-3"><span className="hidden text-right sm:block"><span className="block text-xs text-slate-500">Signed in as</span><span className="block max-w-56 truncate text-sm font-semibold text-slate-700">{user?.email}</span></span><span className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-rose-400 to-orange-400 text-white">👤</span></div></header>
+      <main className="flex-1 overflow-y-auto">{activeTab === "Classes" ? selectedClass ? <StudentClassWorkspace key={selectedClass.id} classData={selectedClass} initialTab={selectedClass.initialTab} onBack={() => setSelectedClass(null)}/> : <StudentLanding onSelectSubject={setSelectedClass}/> : activeTab === "Notifications" ? <NotificationsInterface onNavigate={navigateFromNotification}/> : activeTab === "Messages" ? <MessagingInterface user={user}/> : activeTab === "Assignments" ? <QuizzesAssignments/> : activeTab === "Module Library" ? <ModuleLibrary/> : activeTab === "Settings" ? <SettingsInterface/> : null}</main>
     </div>
-  );
+  </div>;
 }

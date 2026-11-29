@@ -1,32 +1,53 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import { fetchPublishedModulesForAllRequest } from "../api/schoolAdminModules";
+import { GRADE_LEVELS } from "../api/modules";
+import ModuleContentModal from "./ModuleContentModal";
+
+const FILE_TYPE_BADGE_STYLES = {
+  PDF: "bg-rose-100 text-rose-700",
+  PPT: "bg-orange-100 text-orange-700",
+  PPTX: "bg-orange-100 text-orange-700",
+};
 
 export default function ModuleLibrary() {
-  const [selectedGrade, setSelectedGrade] = useState("Grade 10");
+  const [selectedGrade, setSelectedGrade] = useState("All");
+  const [modules, setModules] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [viewingModule, setViewingModule] = useState(null);
 
-  const grades = [
-    "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", 
-    "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10"
-  ];
+  useEffect(() => {
+    let active = true;
 
-  // Common Philippine curriculum subjects across grades as requested
-  const subjectsMap = {
-    "Grade 1": ["Mother Tongue", "Mathematics 1", "Araling Panlipunan 1", "Edukasyon sa Pagpapakatao 1", "MAPEH 1"],
-    "Grade 2": ["Mother Tongue", "Mathematics 2", "English 2", "Filipino 2", "Araling Panlipunan 2", "Edukasyon sa Pagpapakatao 2", "MAPEH 2"],
-    "Grade 3": ["Mother Tongue", "Mathematics 3", "Science 3", "English 3", "Filipino 3", "Araling Panlipunan 3", "Edukasyon sa Pagpapakatao 3", "MAPEH 3"],
-    "Grade 4": ["Mathematics 4", "Science 4", "English 4", "Filipino 4", "Araling Panlipunan 4", "EPP 4", "Edukasyon sa Pagpapakatao 4", "MAPEH 4"],
-    "Grade 5": ["Mathematics 5", "Science 5", "English 5", "Filipino 5", "Araling Panlipunan 5", "EPP 5", "Edukasyon sa Pagpapakatao 5", "MAPEH 5"],
-    "Grade 6": ["Mathematics 6", "Science 6", "English 6", "Filipino 6", "Araling Panlipunan 6", "TLE 6", "Edukasyon sa Pagpapakatao 6", "MAPEH 6"],
-    "Grade 7": ["Mathematics 7", "Science 7", "English 7", "Filipino 7", "Araling Panlipunan 7", "TLE 7", "Edukasyon sa Pagpapakatao 7", "MAPEH 7"],
-    "Grade 8": ["Mathematics 8", "Science 8", "English 8", "Filipino 8", "Araling Panlipunan 8", "TLE 8", "Edukasyon sa Pagpapakatao 8", "MAPEH 8"],
-    "Grade 9": ["Mathematics 9", "Science 9", "English 9", "Filipino 9", "Araling Panlipunan 9", "TLE 9", "Edukasyon sa Pagpapakatao 9", "MAPEH 9"],
-    "Grade 10": ["Mathematics 10", "Science 10", "English 10", "Filipino 10", "Araling Panlipunan 10", "TLE 10", "Edukasyon sa Pagpapakatao 10", "MAPEH 10", "Research 10", "Computer Programming 10"]
-  };
+    fetchPublishedModulesForAllRequest()
+      .then((data) => {
+        if (active) {
+          setModules(data);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load modules.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
 
-  const currentSubjects = subjectsMap[selectedGrade] || [];
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredModules = useMemo(() => {
+    if (selectedGrade === "All") return modules;
+    return modules.filter((mod) => mod.grade_level === selectedGrade);
+  }, [modules, selectedGrade]);
 
   return (
     <div className="flex h-full min-h-[calc(100vh-60px)] bg-white font-sans">
-      
       {/* Internal Sidebar for Grades */}
       <div className="w-64 bg-gray-50 border-r border-gray-200 flex flex-col h-full">
         <div className="p-6 border-b border-gray-200">
@@ -34,11 +55,27 @@ export default function ModuleLibrary() {
           <p className="text-xs text-gray-500 mt-1">Select a grade level</p>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-1">
-          {grades.map(grade => (
+          <button
+            type="button"
+            onClick={() => setSelectedGrade("All")}
+            className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              selectedGrade === "All"
+                ? "bg-indigo-100 text-indigo-700"
+                : "text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            All Grade Levels
+          </button>
+          {GRADE_LEVELS.map((grade) => (
             <button
               key={grade}
+              type="button"
               onClick={() => setSelectedGrade(grade)}
-              className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-colors ${selectedGrade === grade ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-200'}`}
+              className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                selectedGrade === grade
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "text-gray-600 hover:bg-gray-200"
+              }`}
             >
               {grade}
             </button>
@@ -48,46 +85,96 @@ export default function ModuleLibrary() {
 
       {/* Main Library Area */}
       <div className="flex-1 flex flex-col h-full bg-white">
-        
         {/* Header */}
         <div className="p-6 border-b border-gray-200 bg-white flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{selectedGrade} Modules</h1>
-            <p className="text-gray-500 text-sm mt-1">{currentSubjects.length} subjects available</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              {selectedGrade === "All" ? "All Published Modules" : `${selectedGrade} Modules`}
+            </h1>
+            <p className="text-gray-500 text-sm mt-1">
+              {filteredModules.length} {filteredModules.length === 1 ? "module" : "modules"} available
+            </p>
           </div>
         </div>
 
-        {/* Subjects Grid */}
+        {/* Modules Grid */}
         <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {currentSubjects.map((subject, idx) => (
-              <div key={idx} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer group flex flex-col">
-                
-                {/* Book Cover Placeholder */}
-                <div className="h-32 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center p-4 relative overflow-hidden">
-                  <div className="absolute top-2 right-2 bg-white/20 px-2 py-1 rounded text-xs font-bold text-white backdrop-blur-sm">
-                    {selectedGrade}
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm font-medium px-4 py-3 rounded-xl"
+            >
+              {loadError}
+            </div>
+          )}
+
+          {isLoading ? (
+            <div className="p-16 text-center text-gray-500 text-sm font-medium">
+              Loading published modules…
+            </div>
+          ) : filteredModules.length === 0 ? (
+            <div className="bg-white rounded-xl border border-gray-200 p-12 text-center text-gray-500 text-sm">
+              No published modules available for {selectedGrade === "All" ? "this library" : selectedGrade} yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {filteredModules.map((mod) => {
+                const fileType = (mod.file_type || "PDF").toUpperCase();
+                return (
+                  <div
+                    key={mod.id}
+                    onClick={() => setViewingModule(mod)}
+                    className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer group flex flex-col"
+                  >
+                    {/* Book Cover Placeholder */}
+                    <div className="h-32 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center p-4 relative overflow-hidden">
+                      <div className="absolute top-2 right-2 bg-white/20 px-2 py-1 rounded text-xs font-bold text-white backdrop-blur-sm">
+                        {mod.grade_level}
+                      </div>
+                      <span className="text-4xl text-white opacity-80 group-hover:scale-110 transition-transform">
+                        📖
+                      </span>
+                    </div>
+
+                    {/* Module Info */}
+                    <div className="p-4 flex-1 flex flex-col">
+                      <p className="text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">
+                        {mod.subject}
+                      </p>
+                      <h3 className="font-bold text-gray-900 leading-tight mb-2 flex-1">
+                        {mod.title}
+                      </h3>
+                      <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100">
+                        <span
+                          className={`text-xs font-bold px-2 py-0.5 rounded ${
+                            FILE_TYPE_BADGE_STYLES[fileType] ?? "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {fileType}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingModule(mod);
+                          }}
+                          className="text-xs bg-indigo-50 text-indigo-700 font-semibold px-3 py-1 rounded hover:bg-indigo-100 transition-colors cursor-pointer"
+                        >
+                          Open
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-4xl text-white opacity-80 group-hover:scale-110 transition-transform">📖</span>
-                </div>
-                
-                {/* Subject Info */}
-                <div className="p-4 flex-1 flex flex-col">
-                  <h3 className="font-bold text-gray-900 leading-tight mb-2 flex-1">{subject}</h3>
-                  <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100">
-                    <span className="text-xs font-medium text-indigo-600">PDF & Video</span>
-                    <button className="text-xs bg-indigo-50 text-indigo-700 font-semibold px-3 py-1 rounded hover:bg-indigo-100 transition-colors">
-                      Open
-                    </button>
-                  </div>
-                </div>
-                
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
-        
       </div>
+
+      {viewingModule && (
+        <ModuleContentModal module={viewingModule} onClose={() => setViewingModule(null)} />
+      )}
     </div>
   );
 }

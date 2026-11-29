@@ -67,10 +67,11 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 ## Starbooks pre-provisioned accounts
 
-Starbooks has pre-provisioned teacher, student, and system administrator accounts. There is no public registration endpoint. Set three different passwords, each at least 12 characters, in this backend's local `.env` file:
+Starbooks has pre-provisioned teacher, school administrator, student, and system administrator accounts. There is no public registration endpoint. Set four different passwords, each at least 12 characters, in this backend's local `.env` file:
 
 ```dotenv
 STARBOOKS_TEACHER_PASSWORD=
+STARBOOKS_SCHOOL_ADMIN_PASSWORD=
 STARBOOKS_STUDENT_PASSWORD=
 STARBOOKS_SYSTEM_ADMIN_PASSWORD=
 ```
@@ -85,4 +86,6 @@ php artisan serve
 
 Run the React app separately from the repository root with `npm run dev`. The Vite development proxy forwards `/api` and `/sanctum` requests to Laravel.
 
-Sign in using `teacher@school.edu.ph`, `student@school.edu.ph`, or `systemadmin@school.edu.ph` with the corresponding password configured above. The seeder only assigns a password when creating an account; running it again updates account names and roles without resetting existing passwords.
+Sign in using `teacher@school.edu.ph`, `schooladmin@school.edu.ph`, `student@school.edu.ph`, or `systemadmin@school.edu.ph` with the corresponding password configured above. The School Admin account is routed to the existing School Admin dashboard. The seeder only assigns a password when creating an account; running it again updates account names and roles without resetting existing passwords.
+
+System Admins can create, edit, and delete School Admin accounts from the dashboard. These actions use the authenticated `/api/school-admins` endpoints and persist records in the configured `users` database table. Run `php artisan migrate` to add the school assignment and account status columns before using this feature.
