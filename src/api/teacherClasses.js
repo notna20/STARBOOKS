@@ -135,16 +135,8 @@ export async function fetchTeacherAssignmentsRequest() {
 }
 
 export async function fetchClassAssignmentsRequest(classId) {
-  try {
-    const data = await request(`/api/classes/${classId}/assignments`);
-    return data.assignments ?? [];
-  } catch (error) {
-    if (error.status) throw error;
-    return getMockAssignments()
-      .filter((item) => String(item.class_id) === String(classId))
-      .filter((item) => item.status === "published" || item.status === "draft")
-      .map((item) => ({ ...item, questions: item.questions ?? [], submissions_count: item.submissions_count ?? 0, students_count: item.students_count ?? 0 }));
-  }
+  const data = await request(`/api/classes/${classId}/assignments`);
+  return data.assignments ?? [];
 }
 
 export async function saveTeacherAssignmentRequest(assignmentId, payload) {
