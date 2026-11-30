@@ -5,6 +5,7 @@ import StudentClassWorkspace from "../Components/StudentClassWorkspace";
 import MessagingInterface from "../Components/MessagingInterface";
 import NotificationsInterface from "../Components/NotificationsInterface";
 import SettingsInterface from "../Components/SettingsInterface";
+import AISTudyBuddy from "../Components/AISTudyBuddy";
 import LogoutButton from "../Components/LogoutButton";
 import { useAuth } from "../auth/useAuth";
 import { useCollaborationBadges } from "../hooks/useCollaborationBadges";
@@ -15,6 +16,7 @@ const NAVIGATION = [
   { id: "Notifications", icon: "🔔" },
   { id: "Assignments", icon: "📝" },
   { id: "Messages", icon: "💬" },
+  { id: "AI Study Buddy", icon: "✨" },
 ];
 
 export default function StudentDashboard() {
@@ -47,7 +49,7 @@ export default function StudentDashboard() {
       </nav>
     </aside>
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden"><header className="z-10 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/90 px-5 backdrop-blur sm:px-7"><button type="button" onClick={() => setIsSidebarOpen((open) => !open)} aria-label="Toggle sidebar" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold text-slate-700 hover:bg-slate-100">☰</button><div className="flex items-center gap-3"><span className="hidden text-right sm:block"><span className="block text-xs text-slate-500">Signed in as</span><span className="block max-w-56 truncate text-sm font-semibold text-slate-700">{user?.email}</span></span><span className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-rose-400 to-orange-400 text-white">👤</span></div></header>
-      <main className="flex-1 overflow-y-auto">{activeTab === "Classes" ? selectedClass ? <StudentClassWorkspace key={selectedClass.id} classData={selectedClass} initialTab={selectedClass.initialTab} onBack={() => setSelectedClass(null)}/> : <StudentLanding onSelectSubject={setSelectedClass}/> : activeTab === "Notifications" ? <NotificationsInterface onNavigate={navigateFromNotification}/> : activeTab === "Messages" ? <MessagingInterface user={user}/> : activeTab === "Assignments" ? <QuizzesAssignments/> : activeTab === "Settings" ? <SettingsInterface/> : null}</main>
+      <main className="flex-1 overflow-y-auto">{activeTab === "Classes" ? selectedClass ? <StudentClassWorkspace key={selectedClass.id} classData={selectedClass} initialTab={selectedClass.initialTab} onBack={() => setSelectedClass(null)}/> : <StudentLanding onSelectSubject={setSelectedClass}/> : activeTab === "AI Study Buddy" ? <AISTudyBuddy/> : activeTab === "Notifications" ? <NotificationsInterface onNavigate={navigateFromNotification}/> : activeTab === "Messages" ? <MessagingInterface user={user}/> : activeTab === "Assignments" ? <QuizzesAssignments/> : activeTab === "Settings" ? <SettingsInterface/> : null}</main>
     </div>
   </div>;
 }
