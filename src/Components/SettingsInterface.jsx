@@ -94,7 +94,7 @@ export default function SettingsInterface() {
           Cancel
         </button>
         <button className="px-6 py-2 bg-gradient-to-r from-rose-500 to-orange-500 text-white font-medium rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm">
-          Save Changes
+          Save
         </button>
       </div>
     </div>

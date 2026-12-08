@@ -17,10 +17,13 @@ const MIN_TABLE_ROWS = 8;
 
 const INITIAL_FORM_STATE = {
   name: "",
+  first_name: "",
+  last_name: "",
   school: "",
   email: "",
   status: "Active",
   password: "",
+  password_confirmation: "",
 };
 
 export default function SystemAdminSchoolAdmins() {
@@ -101,6 +104,8 @@ export default function SystemAdminSchoolAdmins() {
     setEditingAdmin(admin);
     setForm({
       name: admin.name,
+      first_name: admin.name.split(" ")[0] || "",
+      last_name: admin.name.split(" ").slice(1).join(" "),
       school: admin.school,
       email: admin.email,
       status: admin.status,
@@ -122,8 +127,8 @@ export default function SystemAdminSchoolAdmins() {
     e.preventDefault();
     setFormError("");
 
-    if (!form.name.trim()) {
-      setFormError("Full name is required.");
+    if ((!editingAdmin && (!form.first_name.trim() || !form.last_name.trim()))) {
+      setFormError("First name and last name are required.");
       return;
     }
     if (!form.school.trim()) {
@@ -140,6 +145,10 @@ export default function SystemAdminSchoolAdmins() {
     }
     if (form.password && form.password.length < 12) {
       setFormError("Password must be at least 12 characters.");
+      return;
+    }
+    if (!editingAdmin && form.password !== form.password_confirmation) {
+      setFormError("Passwords do not match.");
       return;
     }
 
@@ -402,16 +411,18 @@ export default function SystemAdminSchoolAdmins() {
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Full Name
+                  First Name
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Maria Santos"
-                  value={form.name}
-                  onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g. Maria"
+      value={form.first_name}
+                  onChange={(e) => setForm((prev) => ({ ...prev, first_name: e.target.value, name: `${e.target.value} ${prev.last_name}`.trim() }))}
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
                 />
               </div>
+
+              {!editingAdmin && <div><label className="block text-sm font-semibold text-gray-700 mb-1">Last Name</label><input type="text" placeholder="e.g. Santos" value={form.last_name} onChange={(e) => setForm((prev) => ({ ...prev, last_name: e.target.value, name: `${prev.first_name} ${e.target.value}`.trim() }))} className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" /></div>}
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -432,15 +443,15 @@ export default function SystemAdminSchoolAdmins() {
                     Username / Email
                   </label>
                   <input
-                    type="email"
-                    placeholder="e.g. msantos@dost.edu.ph"
+                    type="text"
+                    placeholder="Enter username"
                     value={form.email}
                     onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
                   />
                 </div>
 
-                <div>
+                {editingAdmin && <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Status
                   </label>
@@ -455,7 +466,7 @@ export default function SystemAdminSchoolAdmins() {
                       </option>
                     ))}
                   </select>
-                </div>
+                </div>}
               </div>
 
               <div>
@@ -470,6 +481,8 @@ export default function SystemAdminSchoolAdmins() {
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
                 />
               </div>
+
+              {!editingAdmin && <div><label className="block text-sm font-semibold text-gray-700 mb-1">Repeat Password</label><input type="password" value={form.password_confirmation || ""} onChange={(e) => setForm((prev) => ({ ...prev, password_confirmation: e.target.value }))} className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" /></div>}
             </div>
 
             <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
@@ -489,8 +502,8 @@ export default function SystemAdminSchoolAdmins() {
                 {isSubmitting
                   ? "Saving..."
                   : editingAdmin
-                    ? "Save Changes"
-                    : "Save to Database"}
+                    ? "Save"
+                    : "Save"}
               </button>
             </div>
           </form>

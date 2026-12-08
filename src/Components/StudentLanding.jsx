@@ -38,7 +38,7 @@ export default function StudentLanding({ onSelectSubject }) {
       ) : classes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center shadow-sm">
           <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-2xl">🏫</span>
-          <h2 className="text-lg font-bold text-slate-800">No classes yet</h2>
+          <h2 className="text-lg font-bold text-slate-800">No classes found</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">You are not enrolled in any classes yet.</p>
         </div>
       ) : (

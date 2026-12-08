@@ -34,11 +34,14 @@ class UserController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'string', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
+            'password_confirmation' => ['required', 'same:password'],
             'role' => ['required', Rule::in(self::MANAGED_ROLES)],
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
         ]);
 
         $user = User::create([
-            'name' => $this->deriveDisplayName($validated['email']),
+            'name' => trim($validated['first_name'].' '.$validated['last_name']),
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],

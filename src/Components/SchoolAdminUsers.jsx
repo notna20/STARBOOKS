@@ -16,8 +16,11 @@ const ROLE_BADGE_STYLES = {
 const MIN_TABLE_ROWS = 8;
 
 const INITIAL_FORM_STATE = {
+  first_name: "",
+  last_name: "",
   email: "",
   password: "",
+  password_confirmation: "",
   role: "Student",
 };
 
@@ -122,12 +125,20 @@ export default function SchoolAdminUsers() {
       setFormError("Username / email is required.");
       return;
     }
+    if (!editingUser && (!form.first_name.trim() || !form.last_name.trim())) {
+      setFormError("First name and last name are required.");
+      return;
+    }
     if (!editingUser && !form.password.trim()) {
       setFormError("Password is required when creating a new account.");
       return;
     }
     if (form.password && form.password.length < 8) {
       setFormError("Password must be at least 8 characters.");
+      return;
+    }
+    if (!editingUser && form.password !== form.password_confirmation) {
+      setFormError("Passwords do not match.");
       return;
     }
 
@@ -385,6 +396,9 @@ export default function SchoolAdminUsers() {
               )}
 
               <div>
+                {!editingUser && <div className="flex flex-col gap-4"><label className="block text-sm font-semibold text-gray-700">First Name<input type="text" value={form.first_name} onChange={(e) => setForm((prev) => ({ ...prev, first_name: e.target.value }))} className="mt-1 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm" /></label><label className="block text-sm font-semibold text-gray-700">Last Name<input type="text" value={form.last_name} onChange={(e) => setForm((prev) => ({ ...prev, last_name: e.target.value }))} className="mt-1 w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm" /></label></div>}
+              </div>
+              <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
                   Role
                 </label>
@@ -435,6 +449,8 @@ export default function SchoolAdminUsers() {
                   className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
                 />
               </div>
+
+              {!editingUser && <div><label className="block text-sm font-semibold text-gray-700 mb-1">Repeat Password</label><input type="password" value={form.password_confirmation} onChange={(e) => setForm((prev) => ({ ...prev, password_confirmation: e.target.value }))} className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm" /></div>}
             </div>
 
             <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
@@ -454,8 +470,8 @@ export default function SchoolAdminUsers() {
                 {isSubmitting
                   ? "Saving..."
                   : editingUser
-                    ? "Save Changes"
-                    : "Save to Database"}
+                    ? "Save"
+                    : "Save"}
               </button>
             </div>
           </form>

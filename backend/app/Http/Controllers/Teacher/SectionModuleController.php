@@ -27,7 +27,7 @@ class SectionModuleController extends Controller
         ]);
 
         $module = DataModule::query()
-            ->where('status', 'Published')
+            ->where('status', 'Approved')
             ->findOrFail($validated['module_id']);
 
         $alreadyAssigned = SectionModule::query()

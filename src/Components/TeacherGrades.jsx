@@ -206,7 +206,7 @@ export default function TeacherGrades({ classId, enrolledStudents = [] }) {
             })}</tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4"><p className="text-xs text-slate-500">Unsubmitted assignments without a score count as 0 in the average.</p><button type="button" disabled={saving} onClick={() => { try { saveGrades(); } catch (err) { setError(err.message); } }} className="rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50">{saving ? "Saving grades…" : "Compute & Save Grades"}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4"><p className="text-xs text-slate-500">Unsubmitted assignments without a score count as 0 in the average.</p><button type="button" disabled={saving} onClick={() => { try { saveGrades(); } catch (err) { setError(err.message); } }} className="rounded-lg bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-800 disabled:opacity-50">{saving ? "Saving…" : "Save"}</button></div>
       </div>
     </section>;
   }

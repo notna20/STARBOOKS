@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('file_size', 50)->nullable();
             $table->string('file_path')->nullable();
             $table->json('slides')->nullable();
-            $table->string('status', 50)->default('Published');
+            $table->string('status', 50)->default('Pending Review');
             $table->foreignId('uploaded_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
         });

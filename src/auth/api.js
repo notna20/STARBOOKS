@@ -52,12 +52,12 @@ export async function request(path, options = {}) {
   return data;
 }
 
-export async function loginRequest(email, password) {
+export async function loginRequest(username, password) {
   await request("/sanctum/csrf-cookie");
 
   return request("/api/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ username, password }),
   });
 }
 
