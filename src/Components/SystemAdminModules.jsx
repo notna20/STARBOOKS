@@ -15,7 +15,7 @@ import { ConfirmDeleteModal, ModalDialog } from "./ModalDialog";
 import ModuleContentModal from "./ModuleContentModal";
 
 const STATUS_BADGE_STYLES = {
-  Published: "bg-green-100 text-green-700",
+  Approved: "bg-green-100 text-green-700",
   "Pending Review": "bg-amber-100 text-amber-700",
   Draft: "bg-slate-100 text-slate-600",
 };
@@ -33,7 +33,7 @@ const INITIAL_FORM_STATE = {
   description: "",
   grade_level: "Grade 10",
   subject: "",
-  status: "Published",
+  status: "Pending Review",
   file: null,
 };
 
@@ -670,7 +670,7 @@ export default function SystemAdminModules() {
                     ? "Saving..."
                     : "Uploading..."
                   : editingModule
-                    ? "Save Changes"
+                    ? "Save"
                     : "Upload Module"}
               </button>
             </div>

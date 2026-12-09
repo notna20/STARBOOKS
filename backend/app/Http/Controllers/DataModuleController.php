@@ -26,7 +26,7 @@ class DataModuleController extends Controller
     public function published()
     {
         $modules = DataModule::query()
-            ->where('status', 'Published')
+            ->where('status', 'Approved')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
@@ -45,7 +45,6 @@ class DataModuleController extends Controller
             'description' => ['nullable', 'string'],
             'grade_level' => ['nullable', 'string', 'max:50'],
             'subject' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['Published', 'Pending Review', 'Draft'])],
             'file' => ['nullable', 'file', 'max:51200', function ($attribute, $file, $fail) {
                 $this->validateModuleUpload($file, $fail);
             }],
@@ -78,7 +77,7 @@ class DataModuleController extends Controller
             'file_path' => $filePath,
             'dost_cloud_url' => $validated['dost_cloud_url'] ?? null,
             'slides' => $slides,
-            'status' => $validated['status'] ?? 'Published',
+            'status' => 'Pending Review',
             'uploaded_by' => $request->user()->id,
         ]);
 
@@ -96,7 +95,7 @@ class DataModuleController extends Controller
             'description' => ['nullable', 'string'],
             'grade_level' => ['nullable', 'string', 'max:50'],
             'subject' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['Published', 'Pending Review', 'Draft'])],
+            'status' => ['nullable', Rule::in(['Approved', 'Pending Review', 'Draft'])],
             'file' => ['nullable', 'file', 'max:51200', function ($attribute, $file, $fail) {
                 $this->validateModuleUpload($file, $fail);
             }],
@@ -160,7 +159,7 @@ class DataModuleController extends Controller
     {
         $module = DataModule::findOrFail($id);
 
-        if ($request->user()?->role !== 'system_admin' && $module->status !== 'Published') {
+        if ($request->user()?->role !== 'system_admin' && $module->status !== 'Approved') {
             abort(403, 'You do not have permission to access this module.');
         }
 

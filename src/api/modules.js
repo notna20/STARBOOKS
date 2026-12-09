@@ -25,7 +25,7 @@ export const GRADE_LEVELS = [
   "Grade 12",
 ];
 
-export const MODULE_STATUSES = ["Published", "Pending Review", "Draft"];
+export const MODULE_STATUSES = ["Approved", "Pending Review", "Draft"];
 
 export const SUBJECT_SUGGESTIONS = [
   "Mathematics",
@@ -55,7 +55,7 @@ const INITIAL_MODULES = [
     file_type: "PDF",
     file_size: "4.2 MB",
     file_blob: createSamplePdfBlob("Grade 10 Science - Quarter 1: Earth and Space", "Science"),
-    status: "Published",
+    status: "Approved",
     updated_at: "2026-11-20",
   },
   {
@@ -74,7 +74,7 @@ const INITIAL_MODULES = [
       grade_level: "Grade 10",
       description: "Interactive presentation on arithmetic and geometric sequences with visual graph slides.",
     }),
-    status: "Published",
+    status: "Approved",
     updated_at: "2026-11-22",
   },
 ];

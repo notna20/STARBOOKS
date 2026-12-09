@@ -97,6 +97,9 @@ class ClassSectionController extends Controller
 
         $announcements = Announcement::query()
             ->where('section_id', $section->id)
+            ->where(function ($query) {
+                $query->whereNull('module_id')->orWhereHas('module', fn ($module) => $module->where('status', 'Approved'));
+            })
             ->with([
                 'author:id,name,email,role',
                 'module',
@@ -110,6 +113,7 @@ class ClassSectionController extends Controller
             ->values();
 
         $modules = $section->modules()
+            ->where('data_modules.status', 'Approved')
             ->orderByDesc('section_module.assigned_at')
             ->orderByDesc('section_module.id')
             ->get()

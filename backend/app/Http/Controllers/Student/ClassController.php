@@ -43,6 +43,9 @@ class ClassController extends Controller
     {
         $section = $this->findEnrolledSection($request, $classId);
         $announcements = $section->announcements()
+            ->where(function ($query) {
+                $query->whereNull('module_id')->orWhereHas('module', fn ($module) => $module->where('status', 'Approved'));
+            })
             ->with([
                 'author:id,name,email,role',
                 'module',
@@ -79,6 +82,7 @@ class ClassController extends Controller
     private function formatModules(ClassSection $section)
     {
         return $section->modules()
+            ->where('data_modules.status', 'Approved')
             ->orderBy('title')
             ->get()
             ->map(fn ($module) => array_merge($module->toModuleArray(), [
