@@ -30,19 +30,21 @@ class SchoolAdminController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
             'school' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:12'],
-            'status' => ['required', Rule::in(['Active', 'Inactive'])],
+            'password_confirmation' => ['required', 'same:password'],
         ]);
 
         $admin = User::create([
-            'name' => $validated['name'],
+            'name' => trim($validated['first_name'].' '.$validated['last_name']),
             'school' => $validated['school'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => 'school_admin',
-            'status' => $validated['status'],
+            'status' => 'Active',
         ]);
 
         return response()->json([

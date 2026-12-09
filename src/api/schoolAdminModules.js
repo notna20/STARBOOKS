@@ -5,13 +5,13 @@ function mergePublishedModules(apiModules, localModules) {
   const byKey = new Map();
 
   for (const mod of apiModules) {
-    if (mod.status === "Published") {
+    if (mod.status === "Approved") {
       byKey.set(`api-${mod.id}`, mod);
     }
   }
 
   for (const mod of localModules) {
-    if (mod.status !== "Published") continue;
+    if (mod.status !== "Approved") continue;
     const duplicate = Array.from(byKey.values()).some(
       (existing) =>
         existing.title === mod.title && existing.file_name === mod.file_name

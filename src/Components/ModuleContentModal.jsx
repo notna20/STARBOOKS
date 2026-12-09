@@ -164,12 +164,19 @@ function SlideDesignCanvas({ slide, scale }) {
   );
 }
 
-export default function ModuleContentModal({ module, onClose }) {
+export default function ModuleContentModal({ module, onClose, readOnly = false }) {
   if (!module) return null;
-  return <ModuleContentModalBody key={module.id ?? module.file_name ?? "module"} module={module} onClose={onClose} />;
+  return (
+    <ModuleContentModalBody
+      key={module.id ?? module.file_name ?? "module"}
+      module={module}
+      onClose={onClose}
+      readOnly={readOnly}
+    />
+  );
 }
 
-function ModuleContentModalBody({ module, onClose }) {
+function ModuleContentModalBody({ module, onClose, readOnly }) {
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -234,8 +241,8 @@ function ModuleContentModalBody({ module, onClose }) {
     if (!module) return [];
     if (richSlides && richSlides.length > 0) return richSlides;
     if (module.slides && module.slides.length > 0) return module.slides;
-    return createDefaultSlides(module);
-  }, [module, richSlides]);
+    return readOnly ? [] : createDefaultSlides(module);
+  }, [module, readOnly, richSlides]);
 
   const currentSlide = slides[currentSlideIndex] || slides[0];
   const hasOriginalDesign = Boolean(
@@ -358,6 +365,7 @@ function ModuleContentModalBody({ module, onClose }) {
     <div
       role="dialog"
       aria-modal="true"
+      data-view-mode={readOnly ? "student-read-only" : "library"}
       className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md overflow-hidden ${
         isFullscreen ? "p-0" : "p-2 sm:p-3"
       }`}
@@ -571,7 +579,16 @@ function ModuleContentModalBody({ module, onClose }) {
                   ref={stageRef}
                   className="flex-1 flex items-center justify-center overflow-hidden bg-white p-2 sm:p-4"
                 >
-                  {hasOriginalDesign ? (
+                  {slides.length === 0 ? (
+                    <div className="flex h-full w-full items-center justify-center p-8 text-center">
+                      <div>
+                        <p className="text-base font-bold text-slate-800">This presentation could not be previewed.</p>
+                        <p className="mt-2 text-sm text-slate-500">
+                          Use Download to open the original file.
+                        </p>
+                      </div>
+                    </div>
+                  ) : hasOriginalDesign ? (
                     <SlideDesignCanvas slide={currentSlide} scale={slideScale} />
                   ) : (
                     /* Fallback white slide card when no original PPTX layout elements exist */

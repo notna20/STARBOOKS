@@ -10,10 +10,12 @@ export async function fetchSchoolAdminsRequest() {
 export async function createSchoolAdminRequest(payload) {
   const body = {
     name: payload.name.trim(),
+    first_name: payload.first_name.trim(),
+    last_name: payload.last_name.trim(),
     school: payload.school.trim(),
     email: payload.email.trim().toLowerCase(),
-    status: payload.status,
     password: payload.password,
+    password_confirmation: payload.password_confirmation,
     role: "school_admin",
   };
 

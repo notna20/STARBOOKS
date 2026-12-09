@@ -24,7 +24,7 @@ export default function LoginForm() {
 
   const onSubmit = async (data) => {
     try {
-      const user = await login(data.email.trim().toLowerCase(), data.password);
+      const user = await login(data.username.trim().toLowerCase(), data.password);
       const destination = DASHBOARD_PATHS[user.role];
 
       if (!destination) {
@@ -74,31 +74,27 @@ export default function LoginForm() {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
 
-          {/* Email */}
+          {/* Username */}
           <div className="flex flex-col text-left">
             <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
-              School email
+              Username
             </label>
             <input
-              type="email"
+              type="text"
               className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
-                errors.email
+                errors.username
                   ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
                   : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
               }`}
-              placeholder="e.g., student@school.edu.ph"
+              placeholder="Enter your username"
               autoComplete="username"
-              {...register("email", {
-                required: "Your school email is required",
-                pattern: {
-                  value: /^\S+@\S+\.\S+$/,
-                  message: "Enter a valid email address",
-                },
+              {...register("username", {
+                required: "Your username is required",
               })}
             />
-            {errors.email && (
+            {errors.username && (
               <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
-                {errors.email.message}
+                {errors.username.message}
               </span>
             )}
           </div>

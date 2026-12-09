@@ -11,7 +11,7 @@ class DataModuleController extends Controller
     public function index()
     {
         $modules = DataModule::query()
-            ->where('status', 'Published')
+            ->where('status', 'Approved')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
@@ -26,7 +26,7 @@ class DataModuleController extends Controller
     public function download(int $id)
     {
         $module = DataModule::query()
-            ->where('status', 'Published')
+            ->where('status', 'Approved')
             ->findOrFail($id);
 
         if (! $module->file_path || ! Storage::disk('public')->exists($module->file_path)) {

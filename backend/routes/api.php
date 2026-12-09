@@ -115,6 +115,9 @@ Route::middleware(['auth:sanctum', 'role:student'])
 Route::middleware(['auth:sanctum', 'role:student'])
     ->get('/student/classes/{classId}/modules', [StudentClassController::class, 'modules']);
 
+Route::middleware(['auth:sanctum', 'role:student'])
+    ->get('/student/classes/{classId}', [StudentClassController::class, 'show']);
+
 Route::middleware(['auth:sanctum', 'role:teacher,student'])
     ->get('/classes/{classId}/assignments', [TeacherAssignmentController::class, 'classAssignments']);
 

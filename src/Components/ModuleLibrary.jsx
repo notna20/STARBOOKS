@@ -89,7 +89,7 @@ export default function ModuleLibrary() {
         <div className="p-6 border-b border-gray-200 bg-white flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              {selectedGrade === "All" ? "All Published Modules" : `${selectedGrade} Modules`}
+              {selectedGrade === "All" ? "All Approved Modules" : `${selectedGrade} Modules`}
             </h1>
             <p className="text-gray-500 text-sm mt-1">
               {filteredModules.length} {filteredModules.length === 1 ? "module" : "modules"} available
