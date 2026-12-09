@@ -167,11 +167,11 @@ class AssignmentController extends Controller
             'class_id' => ['required', 'integer', 'exists:class_sections,id'], 'title' => ['required', 'string', 'max:255'],
             'type' => ['required', 'in:assignment,quiz'], 'description' => ['nullable', 'string', 'max:20000'],
             'instructions' => ['nullable', 'string', 'max:20000'], 'due_date' => ['nullable', 'date'],
-            'max_score' => ['required', 'numeric', 'gt:0', 'max:100000'], 'status' => ['required', 'in:draft,published'],
+            'max_score' => ['required', 'integer', 'min:1', 'max:100000'], 'status' => ['required', 'in:draft,published'],
             'questions' => ['nullable', 'array', 'max:100'], 'questions.*.question_text' => ['nullable', 'string', 'max:5000'],
             'questions.*.question_type' => ['required_with:questions', 'in:multiple_choice,essay'], 'questions.*.options' => ['nullable', 'array', 'max:20'],
             'questions.*.options.*' => ['nullable', 'string', 'max:1000'], 'questions.*.correct_option' => ['nullable', 'integer', 'min:0'],
-            'questions.*.points' => ['required_with:questions', 'numeric', 'gt:0', 'max:100000'],
+            'questions.*.points' => ['required_with:questions', 'integer', 'min:1', 'max:100000'],
         ]);
         $questions = $validated['questions'] ?? [];
         if (($validated['status'] ?? null) === 'published' && count($questions) === 0) throw ValidationException::withMessages(['questions' => 'Add at least one question before assigning this work.']);
