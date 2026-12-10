@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { fetchStudentClassesRequest } from "../api/studentClasses";
-
-const CARD_GRADIENTS = [
-  "bg-linear-to-br from-rose-600 to-orange-400",
-  "bg-linear-to-br from-indigo-700 to-slate-900",
-  "bg-linear-to-br from-orange-500 to-rose-600",
-];
+import { getClassTheme } from "../constants/classCardThemes";
+import { useAuth } from "../auth/useAuth";
 
 export default function StudentLanding({ onSelectSubject }) {
+  const { user } = useAuth();
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -15,11 +12,11 @@ export default function StudentLanding({ onSelectSubject }) {
   useEffect(() => {
     let active = true;
     fetchStudentClassesRequest()
-      .then((items) => active && setClasses(items))
+      .then((items) => active && setClasses(items.filter((item) => Number(item.school_id) === Number(user?.schoolId))))
       .catch((err) => active && setError(err.message || "Could not load your enrolled classes."))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, []);
+  }, [user?.schoolId]);
 
   return (
     <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
@@ -43,13 +40,14 @@ export default function StudentLanding({ onSelectSubject }) {
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {classes.map((classItem, index) => (
+          {classes.map((classItem) => (
             <article key={classItem.id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-rose-200 hover:shadow-xl hover:shadow-slate-900/5">
               <button type="button" onClick={() => onSelectSubject(classItem)} className="block w-full text-left">
-                <div className={`relative overflow-hidden px-6 pb-6 pt-16 text-white ${CARD_GRADIENTS[index % CARD_GRADIENTS.length]}`}>
+                <div className={`relative overflow-hidden px-6 pb-6 pt-16 text-white ${getClassTheme(classItem.theme_id).gradient}`}>
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-slate-950/10" />
                   <span className="absolute -right-4 -top-10 text-8xl opacity-[0.12]">✦</span>
                   <span className="relative text-xs font-bold uppercase tracking-[0.16em] text-white/75">Enrolled class</span>
-                  <h2 className="relative mt-3 line-clamp-2 text-2xl font-extrabold">{classItem.class_name}</h2>
+                  <h2 className="relative mt-3 line-clamp-2 text-2xl font-extrabold drop-shadow-sm">{classItem.class_name}</h2>
                   <p className="relative mt-3 text-sm font-medium text-white/80">{classItem.teacher_name || "Teacher-led classroom"}</p>
                 </div>
                 <div className="flex items-center justify-between gap-4 px-5 py-4">

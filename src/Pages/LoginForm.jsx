@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import heroBg from "../assets/starbooksbackground.jpg";
-import starbooksLogo from "../assets/starbookslogo.svg";
+import starbooksLogo from "../assets/STARBOOKS LOGO DOST.png";
+import dostStiiLogo from "../assets/DOST-STII.png";
 import { useAuth } from "../auth/useAuth";
 
 const DASHBOARD_PATHS = {
@@ -14,6 +15,7 @@ const DASHBOARD_PATHS = {
 export default function LoginForm() {
   const navigate = useNavigate();
   const { login, error: authError } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -46,10 +48,27 @@ export default function LoginForm() {
 
   return (
     <main
-      className="flex items-center justify-center min-h-screen p-4 font-sans bg-cover bg-center bg-white"
-      style={{ backgroundImage: `url(${heroBg})` }}
+      className="relative flex min-h-screen flex-col bg-[#F0F6FA] p-4 font-sans"
+      style={{
+        backgroundImage:
+          "radial-gradient(circle at 12% 18%, rgba(0, 153, 216, 0.12), transparent 32%), radial-gradient(circle at 88% 80%, rgba(250, 204, 21, 0.14), transparent 30%), radial-gradient(circle at 88% 12%, rgba(225, 29, 72, 0.05), transparent 24%)",
+      }}
     >
-      <div className="bg-white/80 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-2xl shadow-rose-900/10 w-full max-w-[460px] flex flex-col relative border border-white/60">
+      <div className="absolute -top-3 left-2 z-10 sm:-top-4 sm:left-3">
+        <img
+          src={dostStiiLogo}
+          alt="DOST-STII — OneDOST4U: Solutions and Opportunities for All"
+          className="h-auto w-[220px] object-contain sm:w-[290px] md:w-[330px]"
+        />
+      </div>
+      <div className="h-24 shrink-0 sm:h-28" aria-hidden="true" />
+      <div className="flex flex-1 items-center justify-center">
+        <div className="relative flex w-full max-w-[460px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl shadow-slate-900/10 sm:p-10">
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 flex h-1.5 overflow-hidden">
+            <span className="flex-1 bg-[#0099D8]" />
+            <span className="flex-1 bg-[#F59E0B]" />
+            <span className="flex-1 bg-[#DC2626]" />
+          </div>
 
         {/* Header */}
         <header className="text-center mb-10">
@@ -57,16 +76,17 @@ export default function LoginForm() {
             <img
               src={starbooksLogo}
               alt="Starbooks Logo"
-              className="w-20 h-20 object-contain bg-white rounded-full p-2 shadow-lg shadow-rose-500/20"
+              className="h-20 w-20 rounded-full bg-white object-contain p-2 shadow-lg shadow-cyan-700/15 ring-4 ring-[#0099D8]/10"
             />
-            <div className="inline-block bg-gradient-to-r from-rose-400 to-orange-400 text-white font-bold px-4 py-1.5 rounded-full text-xs tracking-[0.2em] shadow-md shadow-rose-500/20">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#0099D8]/20 bg-[#0099D8]/10 px-3 py-1 text-xs font-semibold tracking-wider text-[#0077B6]">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
               STARBOOKS
             </div>
           </div>
-          <h1 className="text-3xl font-extrabold text-gray-800 mb-2 tracking-tight">
+          <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-slate-800">
             Portal Login
           </h1>
-          <p className="text-gray-500 text-sm font-medium">
+          <p className="text-sm font-medium text-slate-500">
             Please enter your school-issued credentials.
           </p>
         </header>
@@ -76,15 +96,15 @@ export default function LoginForm() {
 
           {/* Username */}
           <div className="flex flex-col text-left">
-            <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
+            <label className="mb-1.5 ml-1 text-sm font-bold text-slate-700">
               Username
             </label>
             <input
               type="text"
-              className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
+              className={`w-full rounded-xl border bg-white px-4 py-3 text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 ${
                 errors.username
-                  ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
-                  : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
+                  ? "border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-500/20"
+                  : "border-slate-200 shadow-sm hover:border-slate-300 focus:border-[#0099D8] focus:ring-2 focus:ring-[#0099D8]/20"
               }`}
               placeholder="Enter your username"
               autoComplete="username"
@@ -93,7 +113,7 @@ export default function LoginForm() {
               })}
             />
             {errors.username && (
-              <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
+              <span className="ml-1 mt-1.5 text-xs font-semibold text-red-600">
                 {errors.username.message}
               </span>
             )}
@@ -101,15 +121,16 @@ export default function LoginForm() {
 
           {/* Password */}
           <div className="flex flex-col text-left">
-            <label className="text-sm font-bold text-gray-700 mb-1.5 ml-1">
+            <label className="mb-1.5 ml-1 text-sm font-bold text-slate-700">
               Password
             </label>
+            <div className="relative">
             <input
-              type="password"
-              className={`w-full px-4 py-3 bg-white/70 backdrop-blur-sm border rounded-xl outline-none transition-all duration-300 ${
+              type={showPassword ? "text" : "password"}
+              className={`w-full rounded-xl border bg-white py-3 pl-4 pr-12 text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 ${
                 errors.password
-                  ? "border-red-400 focus:ring-2 focus:ring-red-400 focus:border-red-400 bg-red-50/50"
-                  : "border-white/80 focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:bg-white shadow-sm hover:border-gray-300"
+                  ? "border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-500/20"
+                  : "border-slate-200 shadow-sm hover:border-slate-300 focus:border-[#0099D8] focus:ring-2 focus:ring-[#0099D8]/20"
               }`}
               placeholder="••••••••"
               autoComplete="current-password"
@@ -117,8 +138,38 @@ export default function LoginForm() {
                 required: "Password is required",
               })}
             />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition-colors hover:text-[#0077B6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0099D8]/40"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                {showPassword ? (
+                  <>
+                    <path d="M3 3l18 18" />
+                    <path d="M10.6 10.6a2 2 0 002.8 2.8" />
+                    <path d="M9.9 5.2A10.9 10.9 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.2 2.4-2.4 3.5M6.2 6.2C4.3 7.4 3 9.3 2.5 12c1 2.8 4.5 7 9.5 7 1.1 0 2.2-.2 3.1-.6" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M2.5 12s3.2-7 9.5-7 9.5 7 9.5 7-3.2 7-9.5 7-9.5-7-9.5-7z" />
+                    <circle cx="12" cy="12" r="2.5" />
+                  </>
+                )}
+              </svg>
+            </button>
+            </div>
             {errors.password && (
-              <span className="text-red-500 text-xs mt-1.5 font-semibold ml-1">
+              <span className="ml-1 mt-1.5 text-xs font-semibold text-red-600">
                 {errors.password.message}
               </span>
             )}
@@ -133,21 +184,22 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-3.5 px-8 rounded-xl hover:from-rose-600 hover:to-orange-600 transition-all duration-300 shadow-lg shadow-rose-500/30 transform hover:-translate-y-0.5 mt-4 text-base"
+            className="mt-4 w-full rounded-xl bg-[#0099D8] px-8 py-3.5 text-base font-semibold text-white shadow-md shadow-cyan-500/20 transition-all hover:-translate-y-0.5 hover:bg-[#007EB5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099D8]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {isSubmitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
         {/* Notice */}
-        <div className="mt-8 p-4 bg-white/40 backdrop-blur-md text-gray-600 text-xs rounded-xl text-center border border-white/50 leading-relaxed shadow-sm">
+        <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-600 shadow-sm">
           Accounts are provisioned by system administrators. If you do not
           have credentials, please contact IT support.
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-6 pt-6 text-gray-400/80 text-xs font-medium border-t border-gray-200/50">
+        <div className="mt-6 border-t border-slate-200 pt-6 text-center text-xs font-medium text-slate-400">
           Starbooks prototype Restart 2026
+        </div>
         </div>
       </div>
     </main>

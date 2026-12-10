@@ -9,7 +9,7 @@ class StudentAssignmentGrade extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['grade_assignment_id', 'student_id', 'raw_score', 'converted_score', 'submission_status'];
+    protected $fillable = ['grade_assignment_id', 'student_id', 'raw_score', 'converted_score', 'submission_status', 'school_id'];
 
     protected $casts = [
         'raw_score' => 'decimal:2',

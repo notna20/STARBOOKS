@@ -8,7 +8,7 @@ class AppNotification extends Model
 {
     protected $table = 'notifications';
 
-    protected $fillable = ['user_id', 'type', 'title', 'message', 'target_route', 'is_read'];
+    protected $fillable = ['user_id', 'type', 'title', 'message', 'target_route', 'is_read', 'school_id'];
 
     protected $casts = ['is_read' => 'boolean'];
 }

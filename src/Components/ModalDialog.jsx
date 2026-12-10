@@ -29,7 +29,7 @@ export function ModalDialog({
             onClick={onClose}
             disabled={disabled}
             aria-label="Close modal"
-            className="text-gray-400 hover:text-gray-700 font-bold text-lg px-2 py-1 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+            className="text-gray-400 hover:text-gray-700 font-bold text-lg px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -72,7 +72,7 @@ export function ConfirmDeleteModal({
             type="button"
             onClick={onCancel}
             disabled={isDeleting}
-            className="px-5 py-2 bg-white border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors text-sm cursor-pointer"
+            className="px-5 py-2 bg-slate-100 border border-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-200 transition-colors text-sm cursor-pointer"
           >
             Cancel
           </button>

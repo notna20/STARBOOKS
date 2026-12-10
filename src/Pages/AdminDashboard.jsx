@@ -4,6 +4,7 @@ import SchoolAdminUsers from "../Components/SchoolAdminUsers";
 import SchoolAdminModuleLibrary from "../Components/SchoolAdminModuleLibrary";
 import LogoutButton from "../Components/LogoutButton";
 import { useAuth } from "../auth/useAuth";
+import starbooksLogo from "../assets/STARBOOKS LOGO DOST.png";
 
 export default function AdminDashboard() {
   const { user } = useAuth();
@@ -16,20 +17,20 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="flex h-screen w-screen font-sans bg-gray-50 overflow-hidden">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F0F6FA] font-sans">
       {/* Collapsible Sidebar */}
       <div
-        className={`flex flex-col bg-slate-900 text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
+        className={`flex flex-col bg-[#0A2540] text-white transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${
           isSidebarOpen ? "w-64" : "w-0"
         }`}
       >
         <div className="p-5 border-b border-white/10 flex items-center gap-3">
           <img
-            src="/src/assets/starbookslogo.svg"
+            src={starbooksLogo}
             alt="Starbooks Logo"
             className="w-10 h-10 object-contain bg-white rounded-full p-1"
           />
-          <span className="text-xl font-extrabold tracking-widest uppercase bg-gradient-to-r from-rose-400 to-orange-400 bg-clip-text text-transparent">
+          <span className="text-xl font-bold tracking-wider uppercase text-white">
             Starbooks
           </span>
         </div>
@@ -44,7 +45,7 @@ export default function AdminDashboard() {
               }}
               className={`flex items-center gap-3 px-5 py-3 transition-colors duration-200 ${
                 activeTab === tab.id
-                  ? "bg-white/10 text-white font-bold border-l-4 border-rose-500"
+                  ? "bg-[#0099D8] text-white font-bold border-l-4 border-[#FACC15]"
                   : "text-slate-300 font-medium border-l-4 border-transparent hover:bg-white/5 hover:text-white"
               }`}
             >
@@ -58,16 +59,16 @@ export default function AdminDashboard() {
               onClick={() => setActiveTab("Settings")}
               className={`w-full py-2.5 rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors ${
                 activeTab === "Settings"
-                  ? "bg-white/20 text-white"
+                  ? "bg-[#0099D8] text-white border border-[#FACC15]"
                   : "bg-white/5 hover:bg-white/10 text-white border border-white/10"
               }`}
             >
               <span>⚙️</span> My Settings
             </button>
             <LogoutButton
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-rose-900/20"
+              className="w-full py-2.5 bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-lg cursor-pointer font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-red-900/20"
             >
-              <span>🚪</span> Logout
+              <span></span> Logout
             </LogoutButton>
           </div>
         </nav>
@@ -76,7 +77,7 @@ export default function AdminDashboard() {
       {/* Main Content Wrapper */}
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {/* Top Navigation Bar */}
-        <header className="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-6 z-10">
+        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 z-10">
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition-colors shadow-sm border border-slate-200/50"
@@ -85,10 +86,10 @@ export default function AdminDashboard() {
           </button>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 bg-rose-50 border border-rose-100 px-3 py-1 rounded-full">
-              <span className="text-xs font-bold text-rose-700">🏫 School Admin</span>
+            <div className="hidden sm:flex items-center gap-2 bg-[#0099D8]/10 border border-[#B3E2F5] px-3 py-1 rounded-full">
+              <span className="text-xs font-bold text-[#0077B6]">🏫 School Admin</span>
             </div>
-            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-gray-700 hover:text-rose-600 transition-colors">
+            <button className="flex items-center gap-2 bg-transparent border-none cursor-pointer font-bold text-sm text-slate-700 hover:text-[#007EB5] transition-colors">
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-400 to-orange-400 flex items-center justify-center text-white shadow-sm">
                 👤
               </div>
@@ -98,7 +99,7 @@ export default function AdminDashboard() {
         </header>
 
         {/* Main Dashboard Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50/50">
+        <main className="flex-1 overflow-y-auto bg-[#F0F6FA]">
           {activeTab === "Settings" ? (
             <SettingsInterface />
           ) : activeTab === "Manage Users" ? (
@@ -109,7 +110,7 @@ export default function AdminDashboard() {
         </main>
 
         {/* Footer */}
-        <footer className="text-center py-4 bg-slate-900 text-slate-400 text-xs font-medium tracking-wide">
+        <footer className="text-center py-4 bg-[#0A2540] text-slate-300 text-xs font-medium tracking-wide">
           Starbooks prototype Restart 2026
         </footer>
       </div>

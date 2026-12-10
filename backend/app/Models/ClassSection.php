@@ -13,7 +13,9 @@ class ClassSection extends Model
 
     protected $fillable = [
         'class_name',
+        'theme_id',
         'created_by',
+        'school_id',
     ];
 
     public function creator()

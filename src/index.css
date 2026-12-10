@@ -1,4 +1,87 @@
 @import "tailwindcss";
+@config "../tailwind.config.js";
+
+@theme {
+  --color-dost-cyan: #0099d8;
+  --color-dost-cyan-dark: #007eb5;
+  --color-dost-cyan-light: #e6f5fc;
+  --color-dost-cyan-border: #b3e2f5;
+  --color-dost-yellow: #facc15;
+  --color-dost-yellow-dark: #e28c07;
+  --color-dost-red: #dc2626;
+  --color-dost-red-dark: #b91c1c;
+  --color-dost-red-light: #fef2f2;
+  --color-dost-slate: #f8fafc;
+  --color-dost-page: #f0f6fa;
+  --color-slate-800: #0a2540;
+  --color-slate-900: #0a2540;
+  --color-slate-950: #0a2540;
+
+  /* Keep existing component utility names on the institutional palette. */
+  --color-rose-50: var(--color-dost-red-light);
+  --color-rose-100: #fee2e2;
+  --color-rose-200: #fecaca;
+  --color-rose-300: #fca5a5;
+  --color-rose-400: #e11d48;
+  --color-rose-500: var(--color-dost-red);
+  --color-rose-600: var(--color-dost-red);
+  --color-rose-700: var(--color-dost-red-dark);
+  --color-rose-800: #991b1b;
+  --color-rose-900: #7f1d1d;
+  --color-rose-950: #450a0a;
+  --color-red-50: var(--color-dost-red-light);
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-500: var(--color-dost-red);
+  --color-red-600: var(--color-dost-red);
+  --color-red-700: var(--color-dost-red-dark);
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+
+  --color-orange-50: #fffbeb;
+  --color-orange-100: #fef3c7;
+  --color-orange-200: #fde68a;
+  --color-orange-400: var(--color-dost-yellow);
+  --color-orange-500: var(--color-dost-yellow);
+  --color-orange-600: #f59e0b;
+  --color-orange-700: var(--color-dost-yellow-dark);
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-300: var(--color-dost-yellow);
+  --color-amber-700: var(--color-dost-yellow-dark);
+  --color-amber-800: #92400e;
+
+  --color-blue-50: var(--color-dost-cyan-light);
+  --color-blue-100: var(--color-dost-cyan-light);
+  --color-blue-400: var(--color-dost-cyan);
+  --color-blue-600: var(--color-dost-cyan);
+  --color-blue-800: #003b5c;
+  --color-cyan-50: var(--color-dost-cyan-light);
+  --color-cyan-500: var(--color-dost-cyan);
+  --color-cyan-700: var(--color-dost-cyan-dark);
+  --color-indigo-50: var(--color-dost-cyan-light);
+  --color-indigo-100: var(--color-dost-cyan-light);
+  --color-indigo-200: var(--color-dost-cyan-border);
+  --color-indigo-300: var(--color-dost-cyan-border);
+  --color-indigo-400: var(--color-dost-cyan);
+  --color-indigo-500: var(--color-dost-cyan);
+  --color-indigo-600: var(--color-dost-cyan);
+  --color-indigo-700: var(--color-dost-cyan-dark);
+  --color-indigo-800: #003b5c;
+  --color-indigo-900: #0a2540;
+  --color-indigo-950: #0a2540;
+  --color-violet-100: var(--color-dost-cyan-light);
+  --color-purple-50: var(--color-dost-cyan-light);
+  --color-purple-500: var(--color-dost-cyan);
+  --color-purple-600: var(--color-dost-cyan);
+  --color-emerald-50: var(--color-dost-cyan-light);
+  --color-emerald-100: var(--color-dost-cyan-light);
+  --color-emerald-200: var(--color-dost-cyan-border);
+  --color-emerald-300: var(--color-dost-cyan-border);
+  --color-emerald-600: var(--color-dost-cyan);
+  --color-emerald-700: var(--color-dost-cyan-dark);
+  --color-emerald-800: #003b5c;
+}
 
 /* The class settings control sits over a colorful card header, so keep it
    visually distinct from the card action while preserving the compact icon. */
@@ -22,5 +105,58 @@
 
 [aria-label^="Class settings for"]:hover {
   transform: scale(1.08) rotate(8deg);
+}
+
+button.bg-slate-900,
+button.bg-slate-800 {
+  background-color: var(--color-dost-cyan);
+}
+
+button.bg-slate-900:hover:not(:disabled),
+button.bg-slate-800:hover:not(:disabled) {
+  background-color: var(--color-dost-cyan-dark);
+}
+
+button.bg-indigo-700 {
+  background-color: var(--color-dost-cyan);
+}
+
+button.bg-indigo-700:hover:not(:disabled) {
+  background-color: var(--color-dost-cyan-dark);
+}
+
+button.bg-slate-100 {
+  background-color: var(--color-dost-cyan-light);
+  color: #0077b6;
+}
+
+button.bg-slate-100:hover:not(:disabled) {
+  background-color: var(--color-dost-cyan-border);
+}
+
+button.bg-rose-600 {
+  background-color: var(--color-dost-cyan);
+}
+
+button.bg-rose-600:hover:not(:disabled) {
+  background-color: var(--color-dost-cyan-dark);
+}
+
+[role="dialog"] button.bg-white {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+[role="dialog"] button.bg-white:hover:not(:disabled) {
+  background-color: #e2e8f0;
+}
+
+[role="dialog"] button.bg-slate-100 {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+[role="dialog"] button.bg-slate-100:hover:not(:disabled) {
+  background-color: #e2e8f0;
 }
 

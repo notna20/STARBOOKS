@@ -12,13 +12,16 @@ use App\Models\StudentGradeSummary;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ClassSectionController extends Controller
 {
     public function index(Request $request)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $classes = ClassSection::query()
             ->where('created_by', $request->user()->id)
+            ->where('school_id', $request->user()->school_id)
             ->withCount(['students', 'modules', 'announcements'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -35,22 +38,27 @@ class ClassSectionController extends Controller
     {
         $validated = $request->validate([
             'class_name' => ['required', 'string', 'max:255'],
+            'theme_id' => ['nullable', Rule::in(['dost-cyan-navy', 'sunset-amber', 'emerald-forest', 'royal-indigo', 'crimson-ruby', 'deep-violet', 'ocean-teal', 'warm-coral-rose', 'golden-ochre', 'midnight-slate'])],
             'student_ids' => ['nullable', 'array'],
             'student_ids.*' => ['integer'],
         ]);
 
         $teacher = $request->user();
+        abort_if(! $teacher->school_id, 403, 'Your account is not assigned to a school.');
 
         $section = DB::transaction(function () use ($validated, $teacher) {
             $created = ClassSection::create([
                 'class_name' => trim($validated['class_name']),
+                'theme_id' => $validated['theme_id'] ?? 'dost-cyan-navy',
                 'created_by' => $teacher->id,
+                'school_id' => $teacher->school_id,
             ]);
 
             $studentIds = $validated['student_ids'] ?? [];
             if (! empty($studentIds)) {
                 $validStudentIds = User::query()
                     ->where('role', 'student')
+                    ->where('school_id', $teacher->school_id)
                     ->whereIn('id', $studentIds)
                     ->pluck('id');
 
@@ -82,7 +90,7 @@ class ClassSectionController extends Controller
         $section = $this->findOwnedSection($request, $id);
         $section->loadCount(['students', 'modules', 'announcements']);
 
-        $students = $section->students()
+        $students = $section->students()->where('users.school_id', $section->school_id)
             ->orderBy('users.email')
             ->get()
             ->map(fn (User $student) => [
@@ -97,6 +105,7 @@ class ClassSectionController extends Controller
 
         $announcements = Announcement::query()
             ->where('section_id', $section->id)
+            ->where('school_id', $section->school_id)
             ->where(function ($query) {
                 $query->whereNull('module_id')->orWhereHas('module', fn ($module) => $module->where('status', 'Approved'));
             })
@@ -138,9 +147,13 @@ class ClassSectionController extends Controller
         $section = $this->findOwnedSection($request, $id);
         $validated = $request->validate([
             'class_name' => ['required', 'string', 'max:255'],
+            'theme_id' => ['nullable', Rule::in(['dost-cyan-navy', 'sunset-amber', 'emerald-forest', 'royal-indigo', 'crimson-ruby', 'deep-violet', 'ocean-teal', 'warm-coral-rose', 'golden-ochre', 'midnight-slate'])],
         ]);
 
-        $section->update(['class_name' => trim($validated['class_name'])]);
+        $section->update([
+            'class_name' => trim($validated['class_name']),
+            'theme_id' => $validated['theme_id'] ?? $section->theme_id ?? 'dost-cyan-navy',
+        ]);
         $section->loadCount(['students', 'modules', 'announcements']);
 
         return response()->json([
@@ -176,6 +189,7 @@ class ClassSectionController extends Controller
 
         $validStudentIds = User::query()
             ->where('role', 'student')
+            ->where('school_id', $request->user()->school_id)
             ->whereIn('id', $requestedIds)
             ->pluck('id');
 
@@ -193,7 +207,7 @@ class ClassSectionController extends Controller
             foreach (GradeAssignment::where('section_id', $section->id)->get() as $assignment) {
                 StudentAssignmentGrade::firstOrCreate(
                     ['grade_assignment_id' => $assignment->id, 'student_id' => $studentId],
-                    ['raw_score' => null, 'converted_score' => 0, 'submission_status' => 'not_submitted']
+                    ['school_id' => $section->school_id, 'raw_score' => null, 'converted_score' => 0, 'submission_status' => 'not_submitted']
                 );
             }
 
@@ -215,7 +229,7 @@ class ClassSectionController extends Controller
             );
         }
 
-        $students = $section->students()
+        $students = $section->students()->where('users.school_id', $section->school_id)
             ->orderBy('users.email')
             ->get()
             ->map(fn (User $student) => [
@@ -240,6 +254,7 @@ class ClassSectionController extends Controller
         $rosterEntry = SectionRoster::query()
             ->where('section_id', $section->id)
             ->where('user_id', $studentId)
+            ->whereHas('student', fn ($query) => $query->where('school_id', $section->school_id))
             ->firstOrFail();
 
         $rosterEntry->delete();
@@ -247,10 +262,12 @@ class ClassSectionController extends Controller
         return response()->noContent();
     }
 
-    public function availableStudents()
+    public function availableStudents(Request $request)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $students = User::query()
             ->where('role', 'student')
+            ->where('school_id', $request->user()->school_id)
             ->orderBy('email')
             ->get()
             ->map(fn (User $student) => [
@@ -307,7 +324,7 @@ class ClassSectionController extends Controller
         $section = ClassSection::findOrFail($id);
 
         abort_unless(
-            (int) $section->created_by === (int) $request->user()->id,
+            (int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id,
             403,
             'You do not have permission to manage this class.'
         );
@@ -321,7 +338,9 @@ class ClassSectionController extends Controller
             'id' => $section->id,
             'section_id' => $section->id,
             'class_name' => $section->class_name,
+            'theme_id' => $section->theme_id ?: 'dost-cyan-navy',
             'created_by' => $section->created_by,
+            'school_id' => $section->school_id,
             'students_count' => (int) ($section->students_count ?? 0),
             'modules_count' => (int) ($section->modules_count ?? 0),
             'announcements_count' => (int) ($section->announcements_count ?? 0),

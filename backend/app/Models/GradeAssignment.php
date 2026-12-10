@@ -9,7 +9,7 @@ class GradeAssignment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['section_id', 'assignment_id', 'title', 'kind', 'max_score', 'due_date'];
+    protected $fillable = ['section_id', 'assignment_id', 'title', 'kind', 'max_score', 'due_date', 'school_id'];
 
     protected $casts = [
         'max_score' => 'decimal:2',

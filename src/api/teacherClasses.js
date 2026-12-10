@@ -1,5 +1,6 @@
 import { request } from "../auth/api";
 import { getMockAssignments, saveMockAssignment } from "./assignmentMock";
+import { DEFAULT_CLASS_THEME_ID } from "../constants/classCardThemes";
 
 const csrf = () => request("/sanctum/csrf-cookie");
 
@@ -37,20 +38,20 @@ export async function fetchAvailableStudentsRequest() {
   return data.students ?? [];
 }
 
-export async function createTeacherClassRequest(className, studentIds) {
+export async function createTeacherClassRequest(className, studentIds, themeId = DEFAULT_CLASS_THEME_ID) {
   await csrf();
   const data = await request("/api/teacher/classes", {
     method: "POST",
-    body: JSON.stringify({ class_name: className, student_ids: studentIds }),
+    body: JSON.stringify({ class_name: className, student_ids: studentIds, theme_id: themeId }),
   });
   return data.class;
 }
 
-export async function updateTeacherClassRequest(id, className) {
+export async function updateTeacherClassRequest(id, className, themeId = DEFAULT_CLASS_THEME_ID) {
   await csrf();
   const data = await request(`/api/teacher/classes/${id}`, {
     method: "PUT",
-    body: JSON.stringify({ class_name: className }),
+    body: JSON.stringify({ class_name: className, theme_id: themeId }),
   });
   return data.class;
 }

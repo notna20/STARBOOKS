@@ -66,6 +66,10 @@ class DataModule extends Model
             'dost_cloud_url' => $this->dost_cloud_url,
             'slides' => $this->slides,
             'status' => $this->status,
+            'uploader_role' => $this->uploader?->role,
+            'source_label' => $this->uploader?->role === 'system_admin' || ! $this->uploaded_by
+                ? 'DOST-STII'
+                : 'School / Teacher Admin',
             'created_at' => $this->created_at?->toDateTimeString(),
             'updated_at' => $this->updated_at?->toDateString(),
         ];

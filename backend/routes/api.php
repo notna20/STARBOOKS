@@ -3,6 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\DataModuleController;
+use App\Http\Controllers\SystemAdminDashboardController;
+use App\Http\Controllers\SystemAdminSchoolsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SchoolAdmin\DataModuleController as SchoolAdminDataModuleController;
 use App\Http\Controllers\SchoolAdmin\UserController as SchoolAdminUserController;
@@ -33,7 +35,11 @@ Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logo
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return response()->json([
-        'user' => $request->user()->only(['id', 'name', 'email', 'role']),
+        'user' => array_merge($request->user()->only(['id', 'name', 'email', 'role']), [
+            'schoolId' => $request->user()->school_id,
+            'schoolName' => $request->user()->schoolFolder?->name ?? $request->user()->school,
+            'schoolDomain' => $request->user()->schoolFolder?->domain,
+        ]),
     ]);
 });
 
@@ -56,9 +62,19 @@ Route::middleware(['auth:sanctum', 'role:system_admin'])->group(function () {
     Route::delete('/modules/{id}', [DataModuleController::class, 'destroy']);
 
     Route::prefix('system-admin')->group(function () {
+        Route::get('/overview', [SystemAdminDashboardController::class, 'overview']);
+        Route::get('/schools', [SystemAdminSchoolsController::class, 'index']);
+        Route::post('/schools', [SystemAdminSchoolsController::class, 'store']);
+        Route::put('/schools/{id}', [SystemAdminSchoolsController::class, 'update']);
+        Route::delete('/schools/{id}', [SystemAdminSchoolsController::class, 'destroy']);
+        Route::get('/schools/{schoolId}/admins', [SchoolAdminController::class, 'index']);
+        Route::post('/schools/{schoolId}/admins', [SchoolAdminController::class, 'store']);
+        Route::put('/schools/{schoolId}/admins/{id}', [SchoolAdminController::class, 'updateForSchool']);
+        Route::delete('/schools/{schoolId}/admins/{id}', [SchoolAdminController::class, 'destroyForSchool']);
         Route::get('/modules', [DataModuleController::class, 'index']);
         Route::post('/modules', [DataModuleController::class, 'store']);
         Route::put('/modules/{id}', [DataModuleController::class, 'update']);
+        Route::patch('/modules/{id}/status', [DataModuleController::class, 'updateStatus']);
         Route::delete('/modules/{id}', [DataModuleController::class, 'destroy']);
     });
 });

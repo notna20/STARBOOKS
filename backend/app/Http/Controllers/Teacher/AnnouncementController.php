@@ -16,7 +16,7 @@ class AnnouncementController extends Controller
         $section = ClassSection::findOrFail($id);
 
         abort_unless(
-            (int) $section->created_by === (int) $request->user()->id,
+            (int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id,
             403,
             'You do not have permission to post announcements in this class.'
         );
@@ -27,6 +27,7 @@ class AnnouncementController extends Controller
 
         $announcement = Announcement::create([
             'section_id' => $section->id,
+            'school_id' => $section->school_id,
             'author_id' => $request->user()->id,
             'type' => 'announcement',
             'module_id' => null,
@@ -47,9 +48,10 @@ class AnnouncementController extends Controller
         $user = $request->user();
         $section = $announcement->section;
 
+        abort_unless((int) $section->school_id === (int) $user->school_id, 403, 'This class belongs to another school.');
         $isOwnerTeacher = $user->role === 'teacher' && (int) $section->created_by === (int) $user->id;
         $isEnrolledStudent = $user->role === 'student'
-            && $section->roster()->where('user_id', $user->id)->exists();
+            && $section->roster()->where('user_id', $user->id)->whereHas('student', fn ($query) => $query->where('school_id', $section->school_id))->exists();
 
         abort_unless(
             $isOwnerTeacher || $isEnrolledStudent,
@@ -63,6 +65,7 @@ class AnnouncementController extends Controller
 
         $comment = CommentThread::create([
             'announcement_id' => $announcement->id,
+            'school_id' => $section->school_id,
             'user_id' => $user->id,
             'comment_text' => trim($validated['comment_text']),
         ]);

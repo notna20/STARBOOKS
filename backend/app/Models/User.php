@@ -34,6 +34,7 @@ class User extends Authenticatable
         'password',
         'role',
         'school',
+        'school_id',
         'status',
         'created_by',
     ];
@@ -41,6 +42,11 @@ class User extends Authenticatable
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function schoolFolder()
+    {
+        return $this->belongsTo(School::class);
     }
 
     public function createdClasses()

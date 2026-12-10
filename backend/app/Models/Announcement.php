@@ -17,6 +17,7 @@ class Announcement extends Model
         'type',
         'module_id',
         'body_text',
+        'school_id',
     ];
 
     public function section()

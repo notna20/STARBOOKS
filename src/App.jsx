@@ -15,7 +15,7 @@ const DASHBOARD_PATHS = {
 
 function LoadingScreen() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600">
+    <main className="flex min-h-screen items-center justify-center bg-[#F0F6FA] text-slate-600">
       Checking your session…
     </main>
   );
