@@ -1,533 +1,205 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  SCHOOL_ADMIN_STATUSES,
   createSchoolAdminRequest,
+  createSchoolRequest,
   deleteSchoolAdminRequest,
+  deleteSchoolRequest,
   fetchSchoolAdminsRequest,
+  fetchSchoolsRequest,
   updateSchoolAdminRequest,
-} from "../api/schoolAdmins";
+  updateSchoolRequest,
+} from "../api/schools";
 import { ConfirmDeleteModal, ModalDialog } from "./ModalDialog";
 
-const STATUS_BADGE_STYLES = {
-  Active: "bg-green-100 text-green-700",
-  Inactive: "bg-slate-100 text-slate-600",
-};
-
-const MIN_TABLE_ROWS = 8;
-
-const INITIAL_FORM_STATE = {
-  name: "",
-  first_name: "",
-  last_name: "",
-  school: "",
-  email: "",
-  status: "Active",
-  password: "",
-  password_confirmation: "",
-};
+const blankSchool = { name: "", domain: "", status: "Active" };
+const blankAdmin = { first_name: "", last_name: "", username: "", password: "", password_confirmation: "", status: "Active" };
 
 export default function SystemAdminSchoolAdmins() {
+  const [schools, setSchools] = useState([]);
+  const [selectedSchool, setSelectedSchool] = useState(null);
   const [admins, setAdmins] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [feedbackMessage, setFeedbackMessage] = useState("");
-
-  // Search and filter controls on top of the School Admins table
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-
-  // Add / Edit modal state
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [adminsLoading, setAdminsLoading] = useState(false);
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [schoolStatusFilter, setSchoolStatusFilter] = useState("All");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [schoolDialog, setSchoolDialog] = useState(false);
+  const [editingSchool, setEditingSchool] = useState(null);
+  const [schoolForm, setSchoolForm] = useState(blankSchool);
+  const [adminDialog, setAdminDialog] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState(null);
-  const [form, setForm] = useState(INITIAL_FORM_STATE);
-  const [formError, setFormError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Delete confirmation modal state
-  const [deletingAdmin, setDeletingAdmin] = useState(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [adminForm, setAdminForm] = useState(blankAdmin);
+  const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   useEffect(() => {
     let active = true;
-
-    fetchSchoolAdminsRequest()
-      .then((data) => {
-        if (active) {
-          setAdmins(data);
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setLoadError(err instanceof Error ? err.message : "Failed to load school admins.");
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    fetchSchoolsRequest()
+      .then((items) => active && setSchools(items))
+      .catch((err) => active && setError(err.message || "Failed to load school folders."))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, []);
 
-  const filteredAdmins = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    return admins.filter((admin) => {
-      const matchesStatus = statusFilter === "All" || admin.status === statusFilter;
-      if (!matchesStatus) return false;
-      if (!query) return true;
-
-      return [admin.name, admin.school, admin.email, admin.status]
-        .filter(Boolean)
-        .some((field) => field.toLowerCase().includes(query));
-    });
-  }, [admins, searchQuery, statusFilter]);
-
-  const hasActiveFilters = searchQuery.trim() !== "" || statusFilter !== "All";
-
-  const clearFilters = () => {
-    setSearchQuery("");
-    setStatusFilter("All");
+  const openSchool = async (school) => {
+    setSelectedSchool(school);
+    setAdminsLoading(true);
+    setError("");
+    try { setAdmins(await fetchSchoolAdminsRequest(school.id)); }
+    catch (err) { setError(err.message || "Failed to load School Administrators."); }
+    finally { setAdminsLoading(false); }
   };
 
-  const openCreateModal = () => {
-    setEditingAdmin(null);
-    setForm(INITIAL_FORM_STATE);
-    setFormError("");
-    setIsFormOpen(true);
-  };
-
-  const openEditModal = (admin) => {
+  const openCreateSchool = () => { setEditingSchool(null); setSchoolForm(blankSchool); setSchoolDialog(true); setError(""); };
+  const openEditSchool = (school) => { setEditingSchool(school); setSchoolForm({ name: school.name, domain: `@${school.domain}`, status: school.status || "Active" }); setSchoolDialog(true); setError(""); };
+  const openCreateAdmin = () => { setEditingAdmin(null); setAdminForm(blankAdmin); setAdminDialog(true); setError(""); };
+  const openEditAdmin = (admin) => {
     setEditingAdmin(admin);
-    setForm({
-      name: admin.name,
-      first_name: admin.name.split(" ")[0] || "",
-      last_name: admin.name.split(" ").slice(1).join(" "),
-      school: admin.school,
-      email: admin.email,
-      status: admin.status,
-      password: "",
-    });
-    setFormError("");
-    setIsFormOpen(true);
+    setAdminForm({ ...blankAdmin, first_name: admin.name.split(" ")[0] || "", last_name: admin.name.split(" ").slice(1).join(" "), username: admin.email.split("@")[0], status: admin.status || "Active" });
+    setAdminDialog(true); setError("");
   };
 
-  const closeFormModal = () => {
-    if (isSubmitting) return;
-    setIsFormOpen(false);
-    setEditingAdmin(null);
-    setForm(INITIAL_FORM_STATE);
-    setFormError("");
+  const saveSchool = async (event) => {
+    event.preventDefault(); setBusy(true); setError("");
+    const payload = { name: schoolForm.name.trim(), domain: schoolForm.domain.trim().replace(/^@+/, ""), status: schoolForm.status };
+    try {
+      const school = editingSchool ? await updateSchoolRequest(editingSchool.id, payload) : await createSchoolRequest(payload);
+      setSchools((items) => editingSchool ? items.map((item) => item.id === school.id ? { ...item, ...school } : item) : [...items, school].sort((a, b) => a.name.localeCompare(b.name)));
+      if (selectedSchool?.id === school.id) setSelectedSchool((item) => ({ ...item, ...school }));
+      setSchoolDialog(false); setNotice(editingSchool ? "School folder updated." : "School folder created.");
+    } catch (err) { setError(err.message || "Unable to save school folder."); }
+    finally { setBusy(false); }
   };
 
-  const handleFormSubmit = async (e) => {
-    e.preventDefault();
-    setFormError("");
-
-    if ((!editingAdmin && (!form.first_name.trim() || !form.last_name.trim()))) {
-      setFormError("First name and last name are required.");
-      return;
-    }
-    if (!form.school.trim()) {
-      setFormError("Assigned school or campus is required.");
-      return;
-    }
-    if (!form.email.trim()) {
-      setFormError("Username / email is required.");
-      return;
-    }
-    if (!editingAdmin && !form.password.trim()) {
-      setFormError("Password is required when creating a new School Admin.");
-      return;
-    }
-    if (form.password && form.password.length < 12) {
-      setFormError("Password must be at least 12 characters.");
-      return;
-    }
-    if (!editingAdmin && form.password !== form.password_confirmation) {
-      setFormError("Passwords do not match.");
-      return;
-    }
-
-    setIsSubmitting(true);
+  const saveAdmin = async (event) => {
+    event.preventDefault(); setBusy(true); setError("");
+    if (!adminForm.first_name.trim() || !adminForm.last_name.trim() || !adminForm.username.trim()) { setError("First name, last name, and username are required."); setBusy(false); return; }
+    if (!editingAdmin && (!adminForm.password || adminForm.password !== adminForm.password_confirmation)) { setError("Enter a password and confirm it."); setBusy(false); return; }
+    const payload = { ...adminForm, name: `${adminForm.first_name.trim()} ${adminForm.last_name.trim()}` };
     try {
       if (editingAdmin) {
-        const updated = await updateSchoolAdminRequest(editingAdmin.id, form);
-        setAdmins((prev) => prev.map((item) => (item.id === editingAdmin.id ? updated : item)));
-        setFeedbackMessage(`Updated "${updated.name}".`);
+        const saved = await updateSchoolAdminRequest(selectedSchool.id, editingAdmin.id, payload);
+        setAdmins((items) => items.map((item) => item.id === saved.id ? saved : item));
       } else {
-        const created = await createSchoolAdminRequest(form);
-        setAdmins((prev) => [created, ...prev]);
-        setFeedbackMessage(`Added "${created.name}" as School Admin.`);
+        const saved = await createSchoolAdminRequest(selectedSchool.id, payload);
+        setAdmins((items) => [saved, ...items]);
+        setSchools((items) => items.map((school) => school.id === selectedSchool.id ? { ...school, school_admins_count: Number(school.school_admins_count || 0) + 1 } : school));
       }
-      setIsFormOpen(false);
-      setEditingAdmin(null);
-      setForm(INITIAL_FORM_STATE);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to save school admin.");
-    } finally {
-      setIsSubmitting(false);
-    }
+      setAdminDialog(false); setNotice(editingAdmin ? "School Administrator updated." : "School Administrator added.");
+    } catch (err) { setError(err.message || "Unable to save School Administrator."); }
+    finally { setBusy(false); }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingAdmin || isDeleting) return;
-    setIsDeleting(true);
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setBusy(true); setError("");
     try {
-      await deleteSchoolAdminRequest(deletingAdmin.id);
-      setAdmins((prev) => prev.filter((item) => item.id !== deletingAdmin.id));
-      setFeedbackMessage(`Deleted "${deletingAdmin.name}".`);
-      setDeletingAdmin(null);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Failed to delete school admin.");
-      setDeletingAdmin(null);
-    } finally {
-      setIsDeleting(false);
-    }
+      if (pendingDelete.type === "school") {
+        await deleteSchoolRequest(pendingDelete.item.id);
+        setSchools((items) => items.filter((school) => school.id !== pendingDelete.item.id));
+      } else {
+        await deleteSchoolAdminRequest(selectedSchool.id, pendingDelete.item.id);
+        setAdmins((items) => items.filter((admin) => admin.id !== pendingDelete.item.id));
+        setSchools((items) => items.map((school) => school.id === selectedSchool.id ? { ...school, school_admins_count: Math.max(0, Number(school.school_admins_count || 0) - 1) } : school));
+      }
+      setPendingDelete(null); setNotice("Deleted successfully.");
+    } catch (err) { setError(err.message || "Unable to delete this record."); setPendingDelete(null); }
+    finally { setBusy(false); }
   };
+
+  const sortedAdmins = useMemo(() => admins, [admins]);
+  const filteredSchools = useMemo(() => {
+    const query = schoolSearch.trim().toLowerCase();
+    const domainQuery = query.replace(/^@+/, "");
+    return schools.filter((school) => {
+      const status = school.status || "Active";
+      if (schoolStatusFilter !== "All" && status !== schoolStatusFilter) return false;
+      return !query || school.name.toLowerCase().includes(query) || school.domain.toLowerCase().includes(domainQuery);
+    });
+  }, [schools, schoolSearch, schoolStatusFilter]);
+  const fieldClass = "mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0099D8] focus:ring-2 focus:ring-[#0099D8]/20";
+  const actionButton = "rounded-lg px-3 py-2 text-sm font-semibold transition-colors";
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <section className="mx-auto max-w-7xl p-5 sm:p-8">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-3xl font-bold text-slate-800">Manage School Admins</h2>
-          <p className="text-gray-500 text-sm mt-1">
-            Search, create, edit, and manage School Administrator accounts for each campus.
-          </p>
+          {selectedSchool && <div className="mb-2 text-sm font-medium"><button className="text-[#0077B6] hover:underline" onClick={() => { setSelectedSchool(null); setError(""); }}>Manage Schools</button><span className="mx-2 text-slate-400">/</span><span className="text-slate-500">{selectedSchool.name}</span></div>}
+          <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">Manage Schools</h1>
+          <p className="mt-1 text-sm text-slate-500">Create school folders and manage School Administrator accounts per campus.</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2.5 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <span>+</span> Add School Admin
-        </button>
+        {selectedSchool ? <button onClick={openCreateAdmin} className="rounded-lg bg-[#0099D8] px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-[#007EB5]">+ Add School Admin</button> : <button onClick={openCreateSchool} className="rounded-lg bg-[#0099D8] px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-[#007EB5]">+ Create School</button>}
       </div>
 
-      {/* Feedback / Error Banners */}
-      {feedbackMessage && (
-        <div className="mb-5 flex items-center justify-between bg-green-50 border border-green-200 text-green-800 text-sm font-medium px-4 py-3 rounded-xl">
-          <span>✅ {feedbackMessage}</span>
-          <button
-            type="button"
-            onClick={() => setFeedbackMessage("")}
-            className="text-green-700 hover:text-green-900 font-bold ml-4 cursor-pointer"
-            aria-label="Dismiss notification"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      {notice && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}<button className="float-right font-bold" onClick={() => setNotice("")}>×</button></div>}
+      {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}<button className="float-right font-bold" onClick={() => setError("")}>×</button></div>}
 
-      {loadError && (
-        <div
-          role="alert"
-          className="mb-5 flex items-center justify-between bg-red-50 border border-red-200 text-red-700 text-sm font-medium px-4 py-3 rounded-xl"
-        >
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => setLoadError("")}
-            className="text-red-700 hover:text-red-900 font-bold ml-4 cursor-pointer"
-            aria-label="Dismiss error"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* Search & Filter Bar on top of School Admins Table */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        <div className="relative flex-1">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search school admins by name, campus, or username..."
-            className="w-full pl-10 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-lg outline-none text-sm focus:ring-2 focus:ring-rose-400 focus:bg-white transition-all"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold cursor-pointer"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
-          className="px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm font-medium text-gray-700"
-        >
-          <option value="All">All Status</option>
-          {SCHOOL_ADMIN_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
+      {!selectedSchool && <div className="mb-4 flex flex-col items-stretch gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
+        <label className="relative min-w-0 flex-1">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.8"/><path d="m15.5 15.5 4.2 4.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+          <input type="search" value={schoolSearch} onChange={(event) => setSchoolSearch(event.target.value)} placeholder="Search schools by name or domain..." aria-label="Search schools by name or domain" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition focus:border-[#0099D8] focus:bg-white focus:ring-2 focus:ring-[#0099D8]/15" />
+        </label>
+        <select value={schoolStatusFilter} onChange={(event) => setSchoolStatusFilter(event.target.value)} aria-label="Filter schools by status" className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none focus:border-[#0099D8] focus:ring-2 focus:ring-[#0099D8]/15">
+          <option value="All">All Status</option><option value="Active">Active</option><option value="Inactive">Inactive</option>
         </select>
+        <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-2 text-center text-xs font-semibold text-slate-600">{filteredSchools.length} {filteredSchools.length === 1 ? "school" : "schools"}</span>
+      </div>}
 
-        <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-2.5 rounded-lg text-center whitespace-nowrap">
-          {filteredAdmins.length} {filteredAdmins.length === 1 ? "admin" : "admins"}
-        </span>
-      </div>
-
-      {/* School Admins Data Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[520px] flex flex-col">
-        {isLoading ? (
-          <div className="p-16 flex-1 flex items-center justify-center text-gray-500 text-sm font-medium">
-            Loading school admins…
+      {!selectedSchool ? (
+        loading ? <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">Loading school folders…</div> : filteredSchools.length ? (
+          <div className="flex flex-col gap-3">
+            {filteredSchools.map((school) => <article key={school.id} role="button" tabIndex={0} aria-label={`Open ${school.name} school folder`} onClick={() => openSchool(school)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openSchool(school); } }} className="flex cursor-pointer flex-col items-stretch justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm transition-all hover:border-[#0099D8] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0099D8]/40 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-4 text-left">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 p-3 text-[#0099D8]">🏫</div>
+                <div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="text-base font-bold text-slate-900">{school.name}</h2>
+                <span className="inline-flex rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-[#0099D8]">@{school.domain}</span></div>
+                <p className="mt-1.5 text-sm text-slate-500">{school.school_admins_count || 0} School Admin{school.school_admins_count === 1 ? "" : "s"}</p></div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:shrink-0 sm:justify-end"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${school.status === "Inactive" ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{school.status || "Active"}</span>
+                <button type="button" onClick={(event) => { event.stopPropagation(); openEditSchool(school); }} className={`${actionButton} text-[#0077B6] hover:bg-sky-50`}>Edit folder</button>
+                <button type="button" onClick={(event) => { event.stopPropagation(); setPendingDelete({ type: "school", item: school }); }} className={`${actionButton} text-[#DC2626] hover:bg-red-50`}>Delete</button><span aria-hidden="true" className="pl-1 text-3xl leading-none text-slate-300">&rsaquo;</span>
+              </div>
+            </article>)}
           </div>
-        ) : (
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left">
-              <thead className="bg-gray-50/50 border-b border-gray-100">
-                <tr>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700">Full Name</th>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700">Assigned School / Campus</th>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700">Username / Email</th>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700">Status</th>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700">Updated</th>
-                  <th className="px-6 py-4 text-sm font-bold text-gray-700 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredAdmins.map((admin) => (
-                  <tr key={admin.id} className="hover:bg-gray-50/50 transition-colors h-[57px]">
-                    <td className="px-6 py-4 font-semibold text-gray-800 text-sm whitespace-nowrap">
-                      {admin.name}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600 text-sm">{admin.school}</td>
-                    <td className="px-6 py-4 text-sm whitespace-nowrap">
-                      <span className="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md font-semibold text-xs">
-                        {admin.email}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${
-                          STATUS_BADGE_STYLES[admin.status] ?? "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {admin.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
-                      {admin.updated_at}
-                    </td>
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(admin)}
-                        className="text-blue-600 hover:text-blue-800 font-semibold mr-4 text-sm cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingAdmin(admin)}
-                        className="text-red-600 hover:text-red-800 font-semibold text-sm cursor-pointer"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {/* If filtered with no results, show search notice on row 1 */}
-                {filteredAdmins.length === 0 && hasActiveFilters && (
-                  <tr className="h-[57px]">
-                    <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-400">
-                      No matching school admins found.
-                      <button
-                        type="button"
-                        onClick={clearFilters}
-                        className="text-rose-500 hover:text-rose-600 font-semibold ml-2 underline cursor-pointer"
-                      >
-                        Clear search
-                      </button>
-                    </td>
-                  </tr>
-                )}
-
-                {/* Fill empty rows to keep the white table extended */}
-                {Array.from({
-                  length: Math.max(
-                    0,
-                    MIN_TABLE_ROWS -
-                      filteredAdmins.length -
-                      (filteredAdmins.length === 0 && hasActiveFilters ? 1 : 0)
-                  ),
-                }).map((_, i) => (
-                  <tr key={`empty-${i}`} className="h-[57px]">
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                    <td className="px-6 py-4 text-transparent select-none">&nbsp;</td>
-                  </tr>
-                ))}
+        ) : schoolSearch.trim() ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No schools found matching your search.</div> : schools.length ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No schools match the selected status.</div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">No school folders yet. Create a school to get started.</div>
+      ) : <>
+        <div className="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="text-xl font-bold text-slate-800">{selectedSchool.name}</h2><span className="mt-1 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">@{selectedSchool.domain} · Locked school domain</span></div>
+          <div className="text-sm font-medium text-slate-500">{admins.length} School Admin{admins.length === 1 ? "" : "s"}</div>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {adminsLoading ? <div className="p-12 text-center text-sm text-slate-500">Loading administrators…</div> : <div className="overflow-x-auto">
+            <table className="w-full border-t-2 border-[#0099D8] text-left">
+              <thead className="bg-slate-50"><tr>{["Full Name", "Username / Email", "Status", "Updated", "Actions"].map((label) => <th key={label} className="px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-600">{label}</th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortedAdmins.map((admin) => <tr key={admin.id} className="hover:bg-slate-50/70"><td className="px-5 py-4 text-sm font-semibold text-slate-800">{admin.name}</td><td className="px-5 py-4 text-sm text-slate-600">{admin.email}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${admin.status === "Active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{admin.status}</span></td><td className="px-5 py-4 text-xs text-slate-500">{admin.updated_at || "—"}</td><td className="px-5 py-4 text-right"><button onClick={() => openEditAdmin(admin)} className="mr-3 text-sm font-semibold text-[#0077B6] hover:underline">Edit</button><button onClick={() => setPendingDelete({ type: "admin", item: admin })} className="text-sm font-semibold text-red-600 hover:underline">Delete</button></td></tr>)}
+                {!sortedAdmins.length && <tr><td colSpan="5" className="px-5 py-12 text-center text-sm text-slate-500">No School Administrator accounts in this folder yet.</td></tr>}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          </div>}
+        </div>
+      </>}
 
-      {/* Add / Edit School Admin Modal */}
-      {isFormOpen && (
-        <ModalDialog
-          title={editingAdmin ? "Edit School Admin" : "Add School Admin"}
-          subtitle={
-            editingAdmin
-              ? "Update campus assignment, credentials, or account status."
-              : "Provision a new School Administrator account."
-          }
-          titleId="school-admin-modal-title"
-          onClose={closeFormModal}
-          disabled={isSubmitting}
-          maxWidthClass="max-w-lg"
-        >
-          <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="p-6 flex-1 overflow-y-auto flex flex-col gap-4">
-              {formError && (
-                <div
-                  role="alert"
-                  className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-4 py-2.5 rounded-lg"
-                >
-                  {formError}
-                </div>
-              )}
+      {schoolDialog && <ModalDialog title={editingSchool ? "Edit School Folder" : "Create School Folder"} subtitle="Register the campus name and its official email domain." titleId="school-folder-title" onClose={() => setSchoolDialog(false)} disabled={busy} maxWidthClass="max-w-lg"><form onSubmit={saveSchool} className="p-6 space-y-4">
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <label className="block text-sm font-semibold text-slate-700">School Name<input required value={schoolForm.name} onChange={(e) => setSchoolForm((v) => ({ ...v, name: e.target.value }))} className={fieldClass} placeholder="Miraculous Medal School" /></label>
+        <label className="block text-sm font-semibold text-slate-700">Official School Email Domain<div className="mt-1 flex overflow-hidden rounded-lg border border-slate-300 focus-within:border-[#0099D8] focus-within:ring-2 focus-within:ring-[#0099D8]/20"><span className="bg-slate-100 px-3 py-2.5 text-sm text-slate-500">@</span><input required value={schoolForm.domain.replace(/^@/, "")} onChange={(e) => setSchoolForm((v) => ({ ...v, domain: e.target.value.replace(/^@+/, "") }))} className="min-w-0 flex-1 px-3 py-2.5 text-sm outline-none" placeholder="mms.edu.ph" /></div></label>
+        {editingSchool && <label className="block text-sm font-semibold text-slate-700">School Status<select value={schoolForm.status} onChange={(e) => setSchoolForm((v) => ({ ...v, status: e.target.value }))} className={fieldClass}><option>Active</option><option>Inactive</option></select></label>}
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4"><button type="button" onClick={() => setSchoolDialog(false)} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">Cancel</button><button disabled={busy} className="rounded-lg bg-[#0099D8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#007EB5]">{busy ? "Saving…" : "Save"}</button></div>
+      </form></ModalDialog>}
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  First Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Maria"
-      value={form.first_name}
-                  onChange={(e) => setForm((prev) => ({ ...prev, first_name: e.target.value, name: `${e.target.value} ${prev.last_name}`.trim() }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                />
-              </div>
+      {adminDialog && <ModalDialog title={editingAdmin ? "Edit School Admin" : "Add School Admin"} subtitle={`Provision an account for ${selectedSchool.name}.`} titleId="school-admin-folder-title" onClose={() => setAdminDialog(false)} disabled={busy} maxWidthClass="max-w-lg"><form onSubmit={saveAdmin} className="p-6 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-slate-700">First Name<input required value={adminForm.first_name} onChange={(e) => setAdminForm((v) => ({ ...v, first_name: e.target.value }))} className={fieldClass} /></label><label className="block text-sm font-semibold text-slate-700">Last Name<input required value={adminForm.last_name} onChange={(e) => setAdminForm((v) => ({ ...v, last_name: e.target.value }))} className={fieldClass} /></label></div>
+        <label className="block text-sm font-semibold text-slate-700">Username<div className="mt-1 flex overflow-hidden rounded-lg border border-slate-300 focus-within:border-[#0099D8] focus-within:ring-2 focus-within:ring-[#0099D8]/20"><input required value={adminForm.username} onChange={(e) => setAdminForm((v) => ({ ...v, username: e.target.value.split("@")[0] }))} className="min-w-0 flex-1 px-3.5 py-2.5 text-sm outline-none" placeholder="antonschooladmin" /><span className="bg-slate-100 px-3 py-2.5 text-sm text-slate-600">@{selectedSchool.domain}</span></div></label>
+        {editingAdmin && <label className="block text-sm font-semibold text-slate-700">Status<select value={adminForm.status} onChange={(e) => setAdminForm((v) => ({ ...v, status: e.target.value }))} className={fieldClass}><option>Active</option><option>Inactive</option></select></label>}
+        <label className="block text-sm font-semibold text-slate-700">Password{editingAdmin ? " (optional)" : ""}<input type="password" required={!editingAdmin} value={adminForm.password} onChange={(e) => setAdminForm((v) => ({ ...v, password: e.target.value }))} className={fieldClass} /></label>
+        {!editingAdmin && <label className="block text-sm font-semibold text-slate-700">Repeat Password<input type="password" required value={adminForm.password_confirmation} onChange={(e) => setAdminForm((v) => ({ ...v, password_confirmation: e.target.value }))} className={fieldClass} /></label>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4"><button type="button" onClick={() => setAdminDialog(false)} className="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">Cancel</button><button disabled={busy} className="rounded-lg bg-[#0099D8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#007EB5]">{busy ? "Saving…" : "Save"}</button></div>
+      </form></ModalDialog>}
 
-              {!editingAdmin && <div><label className="block text-sm font-semibold text-gray-700 mb-1">Last Name</label><input type="text" placeholder="e.g. Santos" value={form.last_name} onChange={(e) => setForm((prev) => ({ ...prev, last_name: e.target.value, name: `${prev.first_name} ${e.target.value}`.trim() }))} className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" /></div>}
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Assigned School / Campus
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. San Roque National High School"
-                  value={form.school}
-                  onChange={(e) => setForm((prev) => ({ ...prev, school: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Username / Email
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Enter username"
-                    value={form.email}
-                    onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                  />
-                </div>
-
-                {editingAdmin && <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Status
-                  </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none bg-white text-sm"
-                  >
-                    {SCHOOL_ADMIN_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
-                    ))}
-                  </select>
-                </div>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Password {editingAdmin ? "(Optional)" : ""}
-                </label>
-                <input
-                  type="password"
-                  placeholder={editingAdmin ? "Leave blank to keep current password" : "••••••••"}
-                  value={form.password}
-                  onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                />
-              </div>
-
-              {!editingAdmin && <div><label className="block text-sm font-semibold text-gray-700 mb-1">Repeat Password</label><input type="password" value={form.password_confirmation || ""} onChange={(e) => setForm((prev) => ({ ...prev, password_confirmation: e.target.value }))} className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm" /></div>}
-            </div>
-
-            <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeFormModal}
-                disabled={isSubmitting}
-                className="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors text-sm cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2.5 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 transition-colors shadow-sm text-sm disabled:opacity-60 cursor-pointer"
-              >
-                {isSubmitting
-                  ? "Saving..."
-                  : editingAdmin
-                    ? "Save"
-                    : "Save"}
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deletingAdmin && (
-        <ConfirmDeleteModal
-          title="Delete School Admin"
-          titleId="delete-school-admin-modal-title"
-          description={
-            <>
-              Are you sure you want to delete{" "}
-              <span className="font-bold text-gray-800">&ldquo;{deletingAdmin.name}&rdquo;</span>{" "}
-              ({deletingAdmin.school})? This will remove their administrator access.
-            </>
-          }
-          confirmLabel="Delete Account"
-          isDeleting={isDeleting}
-          onCancel={() => setDeletingAdmin(null)}
-          onConfirm={handleConfirmDelete}
-        />
-      )}
-    </div>
+      {pendingDelete && <ConfirmDeleteModal title={pendingDelete.type === "school" ? "Delete School Folder" : "Delete School Admin"} titleId="delete-school-folder-confirm" description={pendingDelete.type === "school" ? <>Delete <strong>{pendingDelete.item.name}</strong>? Folders with accounts or classes cannot be deleted.</> : <>Delete <strong>{pendingDelete.item.name}</strong> from {selectedSchool.name}?</>} confirmLabel="Delete" isDeleting={busy} onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} />}
+    </section>
   );
 }

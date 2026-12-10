@@ -17,7 +17,7 @@ class SectionModuleController extends Controller
         $section = ClassSection::findOrFail($id);
 
         abort_unless(
-            (int) $section->created_by === (int) $request->user()->id,
+            (int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id,
             403,
             'You do not have permission to assign modules to this class.'
         );
@@ -42,6 +42,7 @@ class SectionModuleController extends Controller
         [$sectionModule, $announcement] = DB::transaction(function () use ($section, $module, $teacher) {
             $attached = SectionModule::create([
                 'section_id' => $section->id,
+                'school_id' => $section->school_id,
                 'module_id' => $module->id,
                 'assigned_by' => $teacher->id,
                 'assigned_at' => now(),
@@ -74,7 +75,7 @@ class SectionModuleController extends Controller
         $section = ClassSection::findOrFail($id);
 
         abort_unless(
-            (int) $section->created_by === (int) $request->user()->id,
+            (int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id,
             403,
             'You do not have permission to remove modules from this class.'
         );

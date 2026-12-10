@@ -7,6 +7,7 @@ import {
   updateSchoolAdminUserRequest,
 } from "../api/schoolAdminUsers";
 import { ConfirmDeleteModal, ModalDialog } from "./ModalDialog";
+import { useAuth } from "../auth/useAuth";
 
 const ROLE_BADGE_STYLES = {
   Teacher: "bg-indigo-100 text-indigo-700",
@@ -25,6 +26,7 @@ const INITIAL_FORM_STATE = {
 };
 
 export default function SchoolAdminUsers() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -51,7 +53,7 @@ export default function SchoolAdminUsers() {
     fetchSchoolAdminUsersRequest()
       .then((data) => {
         if (active) {
-          setUsers(data);
+          setUsers(data.filter((item) => Number(item.school_id) === Number(currentUser?.schoolId)));
         }
       })
       .catch((err) => {
@@ -68,7 +70,7 @@ export default function SchoolAdminUsers() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [currentUser?.schoolId]);
 
   const filteredUsers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -101,7 +103,7 @@ export default function SchoolAdminUsers() {
   const openEditModal = (user) => {
     setEditingUser(user);
     setForm({
-      email: user.email || "",
+      email: (user.email || "").split("@")[0],
       password: "",
       role: user.role || "Student",
     });
@@ -192,7 +194,7 @@ export default function SchoolAdminUsers() {
         <button
           type="button"
           onClick={openCreateModal}
-          className="bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold py-2.5 px-6 rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+          className="bg-[#0099D8] hover:bg-[#007EB5] text-white font-semibold py-2.5 px-6 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
         >
           <span>+</span> Add User
         </button>
@@ -280,7 +282,7 @@ export default function SchoolAdminUsers() {
           </div>
         ) : (
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left">
+            <table className="w-full border-t-2 border-[#0099D8] text-left">
               <thead className="bg-gray-50/50 border-b border-gray-100">
                 <tr>
                   <th className="px-6 py-4 text-sm font-bold text-gray-700">Role</th>
@@ -424,17 +426,16 @@ export default function SchoolAdminUsers() {
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
                   Username / Email
                 </label>
-                <input
-                  type="text"
-                  placeholder={
-                    form.role === "Teacher"
-                      ? "e.g. msantos@school.edu.ph"
-                      : "e.g. jdelacruz@student.edu.ph"
-                  }
-                  value={form.email}
-                  onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-400 outline-none text-sm"
-                />
+                <span className="mt-1 flex overflow-hidden rounded-lg border border-gray-200 focus-within:border-[#0099D8] focus-within:ring-2 focus-within:ring-[#0099D8]/20">
+                  <input
+                    type="text"
+                    placeholder="e.g. msantos"
+                    value={form.email}
+                    onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value.split("@")[0] }))}
+                    className="min-w-0 flex-1 px-4 py-2.5 text-sm outline-none"
+                  />
+                  <span className="bg-slate-100 px-3 py-2.5 text-sm text-slate-600">@{currentUser?.schoolDomain || "school.edu.ph"}</span>
+                </span>
               </div>
 
               <div>

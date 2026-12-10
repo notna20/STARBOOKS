@@ -23,12 +23,14 @@ class AssignmentController extends Controller
     /** Return assignments scoped to one class, with the caller's role-specific status data. */
     public function classAssignments(Request $request, int $classId)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $section = ClassSection::findOrFail($classId);
+        abort_unless((int) $section->school_id === (int) $request->user()->school_id, 403, 'This class belongs to another school.');
         $isTeacher = $request->user()->role === 'teacher';
         if ($isTeacher) {
-            abort_unless((int) $section->created_by === (int) $request->user()->id, 403, 'You can only view assignments for your own classes.');
+            abort_unless((int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id, 403, 'You can only view assignments for your own school classes.');
         } else {
-            abort_unless($section->students()->where('users.id', $request->user()->id)->exists(), 403, 'You are not enrolled in this class.');
+            abort_unless((int) $section->school_id === (int) $request->user()->school_id && $section->students()->where('users.id', $request->user()->id)->where('users.school_id', $request->user()->school_id)->exists(), 403, 'You are not enrolled in this class.');
         }
 
         $query = Assignment::query()->where('class_id', $section->id)->with('questions')->orderBy('due_date')->orderBy('title');
@@ -38,7 +40,7 @@ class AssignmentController extends Controller
             $query->where('status', 'published')->with(['submissions' => fn ($submissions) => $submissions->where('student_id', $request->user()->id)]);
         }
 
-        $enrolledCount = $isTeacher ? $section->students()->count() : null;
+        $enrolledCount = $isTeacher ? $section->students()->where('users.school_id', $section->school_id)->count() : null;
         $assignments = $query->get()->map(function (Assignment $assignment) use ($isTeacher, $enrolledCount, $section) {
             $submission = $isTeacher ? null : $assignment->submissions->first();
             $hasEssay = $assignment->questions->contains(fn ($question) => $question->question_type === 'essay');
@@ -84,8 +86,10 @@ class AssignmentController extends Controller
     /** Return published work for the authenticated student's enrolled classes. */
     public function studentIndex(Request $request)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $assignments = Assignment::query()
             ->where('status', 'published')
+            ->where('school_id', $request->user()->school_id)
             ->whereHas('classSection.students', fn ($query) => $query->where('users.id', $request->user()->id))
             ->with(['classSection:id,class_name', 'questions', 'submissions' => fn ($query) => $query->where('student_id', $request->user()->id)->with('answers')])
             ->orderBy('due_date')->get()
@@ -111,7 +115,8 @@ class AssignmentController extends Controller
     /** List the current teacher's assignments and their question definitions. */
     public function index(Request $request)
     {
-        $assignments = Assignment::where('teacher_id', $request->user()->id)
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
+        $assignments = Assignment::where('teacher_id', $request->user()->id)->where('school_id', $request->user()->school_id)
             ->with(['classSection:id,class_name', 'module:id,title', 'questions'])->withCount('submissions')->orderByDesc('updated_at')->get();
         return response()->json(['assignments' => $assignments->map(fn (Assignment $item) => $this->format($item))->values()]);
     }
@@ -121,7 +126,7 @@ class AssignmentController extends Controller
     {
         $validated = $this->validatePayload($request);
         $section = ClassSection::findOrFail($validated['class_id']);
-        abort_unless((int) $section->created_by === (int) $request->user()->id, 403, 'You can only create work for your own classes.');
+        abort_unless((int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id, 403, 'You can only create work for your own school classes.');
         $assignment = DB::transaction(function () use ($validated, $request, $section) {
             $assignment = Assignment::create($this->attributes($validated, $request, $section));
             $this->replaceQuestions($assignment, $validated['questions'] ?? []);
@@ -134,14 +139,14 @@ class AssignmentController extends Controller
     /** Update an unpublished assignment owned by the current teacher. */
     public function update(Request $request, int $id)
     {
-        $assignment = Assignment::where('teacher_id', $request->user()->id)->findOrFail($id);
+        $assignment = Assignment::where('teacher_id', $request->user()->id)->where('school_id', $request->user()->school_id)->findOrFail($id);
         $wasPublished = $assignment->status === 'published';
         if ($wasPublished) {
             abort_if($assignment->submissions()->exists(), 409, 'This quiz cannot be edited after students have submitted it.');
         }
         $validated = $this->validatePayload($request);
         $section = ClassSection::findOrFail($validated['class_id']);
-        abort_unless((int) $section->created_by === (int) $request->user()->id, 403, 'You can only create work for your own classes.');
+        abort_unless((int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id, 403, 'You can only create work for your own school classes.');
         abort_if($wasPublished && (int) $assignment->class_id !== (int) $section->id, 409, 'A published quiz must stay in its original class.');
         DB::transaction(function () use ($assignment, $validated, $request, $section, $wasPublished) {
             $assignment->update($this->attributes($validated, $request, $section));
@@ -192,7 +197,7 @@ class AssignmentController extends Controller
 
     private function attributes(array $data, Request $request, ClassSection $section): array
     {
-        return ['class_id' => $section->id, 'teacher_id' => $request->user()->id, 'module_id' => null, 'title' => trim($data['title']), 'type' => $data['type'], 'description' => $data['description'] ?? $data['instructions'] ?? null, 'instructions' => $data['description'] ?? $data['instructions'] ?? null, 'due_date' => $data['due_date'] ?? null, 'max_score' => $data['max_score'], 'status' => $data['status']];
+        return ['class_id' => $section->id, 'teacher_id' => $request->user()->id, 'school_id' => $section->school_id, 'module_id' => null, 'title' => trim($data['title']), 'type' => $data['type'], 'description' => $data['description'] ?? $data['instructions'] ?? null, 'instructions' => $data['description'] ?? $data['instructions'] ?? null, 'due_date' => $data['due_date'] ?? null, 'max_score' => $data['max_score'], 'status' => $data['status']];
     }
 
     private function replaceQuestions(Assignment $assignment, array $questions): void
@@ -211,27 +216,27 @@ class AssignmentController extends Controller
     /** Publish to the class feed and initialize each enrolled student's gradebook row. */
     private function publish(Assignment $assignment, ClassSection $section, Request $request): void
     {
-        $gradeAssignment = GradeAssignment::create(['section_id' => $section->id, 'assignment_id' => $assignment->id, 'title' => $assignment->title, 'kind' => $assignment->type, 'max_score' => $assignment->max_score, 'due_date' => $assignment->due_date?->toDateString()]);
-        foreach ($section->students()->pluck('users.id') as $studentId) {
-            StudentAssignmentGrade::create(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $studentId, 'raw_score' => null, 'converted_score' => 0, 'submission_status' => 'not_submitted']);
+        $gradeAssignment = GradeAssignment::create(['section_id' => $section->id, 'assignment_id' => $assignment->id, 'school_id' => $section->school_id, 'title' => $assignment->title, 'kind' => $assignment->type, 'max_score' => $assignment->max_score, 'due_date' => $assignment->due_date?->toDateString()]);
+        foreach ($section->students()->where('users.school_id', $section->school_id)->pluck('users.id') as $studentId) {
+            StudentAssignmentGrade::create(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $studentId, 'school_id' => $section->school_id, 'raw_score' => null, 'converted_score' => 0, 'submission_status' => 'not_submitted']);
             $this->recalculateAverage($section->id, $studentId);
         }
-        Announcement::create(['section_id' => $section->id, 'author_id' => $request->user()->id, 'type' => 'announcement', 'module_id' => null, 'body_text' => ($assignment->type === 'quiz' ? 'New quiz assigned: ' : 'New assignment assigned: ') . $assignment->title]);
+        Announcement::create(['section_id' => $section->id, 'school_id' => $section->school_id, 'author_id' => $request->user()->id, 'type' => 'announcement', 'module_id' => null, 'body_text' => ($assignment->type === 'quiz' ? 'New quiz assigned: ' : 'New assignment assigned: ') . $assignment->title]);
         NotificationWriter::toClassStudents($section, 'assignment', $assignment->type === 'quiz' ? 'New quiz assigned' : 'New assignment assigned', $assignment->title, '/classes/' . $section->id . '/assignments');
     }
 
     /** Accept a student's answers and automatically score objective questions only. */
     public function submit(Request $request, int $id)
     {
-        $assignment = Assignment::where('status', 'published')->with('questions')->findOrFail($id);
-        abort_unless($assignment->classSection()->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id))->exists(), 403, 'You are not enrolled in this class.');
+        $assignment = Assignment::where('status', 'published')->where('school_id', $request->user()->school_id)->with('questions')->findOrFail($id);
+        abort_unless($assignment->classSection()->where('school_id', $request->user()->school_id)->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id)->where('users.school_id', $request->user()->school_id))->exists(), 403, 'You are not enrolled in this class.');
         if (AssignmentSubmission::where('assignment_id', $id)->where('student_id', $request->user()->id)->exists()) abort(409, 'A submission has already been recorded.');
         $validated = $request->validate(['answers' => ['required', 'array'], 'answers.*.question_id' => ['required', 'integer'], 'answers.*.selected_option' => ['nullable', 'integer', 'min:0'], 'answers.*.essay_answer' => ['nullable', 'string', 'max:50000']]);
         $answerMap = collect($validated['answers'])->keyBy('question_id');
         if ($assignment->questions->contains(fn ($question) => ! $answerMap->has($question->id))) throw ValidationException::withMessages(['answers' => 'Answer every question before submitting.']);
 
         $submission = DB::transaction(function () use ($assignment, $request, $answerMap) {
-            $submission = AssignmentSubmission::create(['assignment_id' => $assignment->id, 'student_id' => $request->user()->id, 'submission_status' => 'submitted', 'submitted_at' => now()]);
+            $submission = AssignmentSubmission::create(['assignment_id' => $assignment->id, 'student_id' => $request->user()->id, 'school_id' => $assignment->school_id, 'submission_status' => 'submitted', 'submitted_at' => now()]);
             $autoTotal = 0.0; $hasEssay = false;
             foreach ($assignment->questions as $question) {
                 $answer = $answerMap->get($question->id); $isEssay = $question->question_type === 'essay'; $hasEssay = $hasEssay || $isEssay;
@@ -245,7 +250,7 @@ class AssignmentController extends Controller
             $submission->save();
             if ($hasEssay) {
                 $gradeAssignment = GradeAssignment::where('assignment_id', $assignment->id)->first();
-                if ($gradeAssignment) StudentAssignmentGrade::updateOrCreate(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $request->user()->id], ['raw_score' => null, 'converted_score' => 0, 'submission_status' => 'submitted']);
+                if ($gradeAssignment) StudentAssignmentGrade::updateOrCreate(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $request->user()->id], ['school_id' => $assignment->school_id, 'raw_score' => null, 'converted_score' => 0, 'submission_status' => 'submitted']);
                 $this->recalculateAverage($assignment->class_id, $request->user()->id);
             } else $this->syncGrade($assignment, $request->user()->id, $submission);
             return $submission;
@@ -257,7 +262,7 @@ class AssignmentController extends Controller
     /** Return student work and answer details to the assignment's owning teacher. */
     public function submissions(Request $request, int $id)
     {
-        $assignment = Assignment::where('teacher_id', $request->user()->id)->with(['questions', 'submissions.student', 'submissions.answers.question'])->findOrFail($id);
+        $assignment = Assignment::where('teacher_id', $request->user()->id)->where('school_id', $request->user()->school_id)->with(['questions', 'submissions' => fn ($query) => $query->where('school_id', $request->user()->school_id)->whereHas('student', fn ($student) => $student->where('school_id', $request->user()->school_id))->with(['student', 'answers.question'])])->findOrFail($id);
         return response()->json(['submissions' => $assignment->submissions->map(fn ($submission) => [
             'id' => $submission->id, 'student' => ['name' => $submission->student->name, 'email' => $submission->student->email], 'raw_score' => $submission->raw_score,
             'answers' => $submission->answers->map(fn ($answer) => ['question_id' => $answer->assignment_question_id, 'question_text' => $answer->question->question_text, 'question_type' => $answer->question->question_type, 'essay_answer' => $answer->essay_answer, 'selected_text' => $answer->question->options_json[$answer->selected_option] ?? null, 'auto_score' => $answer->auto_score, 'manual_score' => $answer->manual_score, 'points' => (float) $answer->question->points])->values(),
@@ -267,8 +272,8 @@ class AssignmentController extends Controller
     /** Save teacher-entered essay scores and sync the combined result into Grades. */
     public function gradeSubmission(Request $request, int $id, int $submissionId)
     {
-        $assignment = Assignment::where('teacher_id', $request->user()->id)->with('classSection')->findOrFail($id);
-        $submission = AssignmentSubmission::where('assignment_id', $assignment->id)->with('answers.question')->findOrFail($submissionId);
+        $assignment = Assignment::where('teacher_id', $request->user()->id)->where('school_id', $request->user()->school_id)->with('classSection')->findOrFail($id);
+        $submission = AssignmentSubmission::where('school_id', $request->user()->school_id)->where('assignment_id', $assignment->id)->whereHas('student', fn ($query) => $query->where('school_id', $request->user()->school_id))->with('answers.question')->findOrFail($submissionId);
         $validated = $request->validate(['scores' => ['required', 'array'], 'scores.*.question_id' => ['required', 'integer'], 'scores.*.manual_score' => ['nullable', 'numeric', 'min:0'], 'scores.*.auto_score' => ['nullable', 'numeric', 'min:0']]);
         DB::transaction(function () use ($validated, $submission, $assignment) {
             $manualTotal = 0.0; $allEssaysGraded = true; $autoTotal = 0.0;
@@ -292,7 +297,7 @@ class AssignmentController extends Controller
     private function syncGrade(Assignment $assignment, int $studentId, AssignmentSubmission $submission): void
     {
         $gradeAssignment = GradeAssignment::where('assignment_id', $assignment->id)->first();
-        if ($gradeAssignment) StudentAssignmentGrade::updateOrCreate(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $studentId], ['raw_score' => $submission->raw_score, 'converted_score' => $submission->converted_score, 'submission_status' => 'submitted']);
+        if ($gradeAssignment) StudentAssignmentGrade::updateOrCreate(['grade_assignment_id' => $gradeAssignment->id, 'student_id' => $studentId], ['school_id' => $assignment->school_id, 'raw_score' => $submission->raw_score, 'converted_score' => $submission->converted_score, 'submission_status' => 'submitted']);
         $this->recalculateAverage($assignment->class_id, $studentId);
     }
 

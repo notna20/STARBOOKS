@@ -14,8 +14,10 @@ class UserController extends Controller
 
     public function index()
     {
+        abort_if(! request()->user()->school_id, 403, 'Your account is not assigned to a school.');
         $users = User::query()
             ->whereIn('role', self::MANAGED_ROLES)
+            ->where('school_id', request()->user()->school_id)
             ->orderByDesc('created_at')
             ->orderBy('email')
             ->get()
@@ -29,10 +31,11 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
-        $this->normalizeInput($request);
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
+        $this->normalizeInput($request, $request->user()->schoolFolder?->domain);
 
         $validated = $request->validate([
-            'email' => ['required', 'string', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'max:255', 'unique:users,email', function ($attribute, $value, $fail) use ($request) { if (! $request->user()->school_id || ! str_ends_with(strtolower($value), '@'.strtolower((string) $request->user()->schoolFolder?->domain))) $fail('Use the username suffix assigned to your school.'); }],
             'password' => ['required', 'string', 'min:8'],
             'password_confirmation' => ['required', 'same:password'],
             'role' => ['required', Rule::in(self::MANAGED_ROLES)],
@@ -47,6 +50,8 @@ class UserController extends Controller
             'role' => $validated['role'],
             'status' => 'Active',
             'created_by' => $request->user()->id,
+            'school_id' => $request->user()->school_id,
+            'school' => $request->user()->schoolFolder?->name ?? $request->user()->school,
         ]);
 
         return response()->json([
@@ -56,11 +61,13 @@ class UserController extends Controller
 
     public function update(Request $request, int $id)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $user = User::query()
             ->whereIn('role', self::MANAGED_ROLES)
+            ->where('school_id', $request->user()->school_id)
             ->findOrFail($id);
 
-        $this->normalizeInput($request, $user->role);
+        $this->normalizeInput($request, $user->role, $request->user()->schoolFolder?->domain);
 
         $validated = $request->validate([
             'email' => [
@@ -68,6 +75,7 @@ class UserController extends Controller
                 'string',
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
+                function ($attribute, $value, $fail) use ($request) { if (! str_ends_with(strtolower($value), '@'.strtolower((string) $request->user()->schoolFolder?->domain))) $fail('Use the username suffix assigned to your school.'); },
             ],
             'password' => ['nullable', 'string', 'min:8'],
             'role' => ['required', Rule::in(self::MANAGED_ROLES)],
@@ -90,8 +98,10 @@ class UserController extends Controller
 
     public function destroy(int $id)
     {
+        abort_if(! request()->user()->school_id, 403, 'Your account is not assigned to a school.');
         $user = User::query()
             ->whereIn('role', self::MANAGED_ROLES)
+            ->where('school_id', request()->user()->school_id)
             ->findOrFail($id);
 
         $user->delete();
@@ -99,7 +109,7 @@ class UserController extends Controller
         return response()->noContent();
     }
 
-    private function normalizeInput(Request $request, ?string $defaultRole = null): void
+    private function normalizeInput(Request $request, ?string $defaultRole = null, ?string $domain = null): void
     {
         $rawEmail = $request->input('email') ?? $request->input('username') ?? '';
         $rawRole = $request->input('role') ?? $defaultRole ?? '';
@@ -110,8 +120,13 @@ class UserController extends Controller
             default => trim((string) $rawRole),
         };
 
+        $email = strtolower(trim((string) $rawEmail));
+        if ($domain) {
+            $username = strstr($email, '@', true) ?: $email;
+            $email = $username.'@'.strtolower($domain);
+        }
         $request->merge([
-            'email' => strtolower(trim((string) $rawEmail)),
+            'email' => $email,
             'role' => $normalizedRole,
         ]);
     }
@@ -127,10 +142,13 @@ class UserController extends Controller
         return [
             'id' => $user->id,
             'user_id' => $user->id,
+            'name' => $user->name,
             'email' => $user->email,
             'username' => $user->email,
             'role' => $user->role === 'teacher' ? 'Teacher' : 'Student',
             'created_by' => $user->created_by,
+            'school_id' => $user->school_id,
+            'school' => $user->school,
             'updated_at' => $user->updated_at?->toDateString(),
         ];
     }

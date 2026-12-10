@@ -15,6 +15,7 @@ class CommentThread extends Model
         'announcement_id',
         'user_id',
         'comment_text',
+        'school_id',
     ];
 
     public function announcement()

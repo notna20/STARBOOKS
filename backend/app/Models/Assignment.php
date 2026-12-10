@@ -11,7 +11,7 @@ class Assignment extends Model
 
     protected $fillable = [
         'class_id', 'teacher_id', 'module_id', 'title', 'type',
-        'instructions', 'description', 'due_date', 'max_score', 'status',
+        'instructions', 'description', 'due_date', 'max_score', 'status', 'school_id',
     ];
 
     protected $casts = [

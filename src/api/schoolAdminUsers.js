@@ -9,7 +9,7 @@ export async function fetchSchoolAdminUsersRequest() {
 
 export async function createSchoolAdminUserRequest(payload) {
   const body = {
-    email: payload.email.trim().toLowerCase(),
+    username: payload.email.trim().toLowerCase().split("@")[0],
     first_name: payload.first_name.trim(),
     last_name: payload.last_name.trim(),
     password: payload.password,
@@ -27,7 +27,7 @@ export async function createSchoolAdminUserRequest(payload) {
 
 export async function updateSchoolAdminUserRequest(id, payload) {
   const body = {
-    email: payload.email.trim().toLowerCase(),
+    username: payload.email.trim().toLowerCase().split("@")[0],
     role: payload.role,
   };
 

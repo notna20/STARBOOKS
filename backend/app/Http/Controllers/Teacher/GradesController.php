@@ -18,15 +18,16 @@ class GradesController extends Controller
     public function index(Request $request, int $sectionId)
     {
         $section = $this->ownedSection($request, $sectionId);
-        $students = $section->students()->orderBy('users.name')->orderBy('users.email')->get();
-        $assignments = GradeAssignment::query()->where('section_id', $section->id)->orderBy('due_date')->orderBy('title')->get();
+        $students = $section->students()->where('users.school_id', $section->school_id)->orderBy('users.name')->orderBy('users.email')->get();
+        $assignments = GradeAssignment::query()->where('section_id', $section->id)->where('school_id', $section->school_id)->orderBy('due_date')->orderBy('title')->get();
         $studentIds = $students->pluck('id');
         $grades = StudentAssignmentGrade::query()
             ->whereIn('student_id', $studentIds)
             ->whereIn('grade_assignment_id', $assignments->pluck('id'))
+            ->where('school_id', $section->school_id)
             ->get()
             ->keyBy(fn ($grade) => $grade->student_id . ':' . $grade->grade_assignment_id);
-        $summaries = StudentGradeSummary::query()->where('section_id', $section->id)->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
+        $summaries = StudentGradeSummary::query()->where('section_id', $section->id)->where('school_id', $section->school_id)->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
 
         return response()->json([
             'assignments' => $assignments->map(fn (GradeAssignment $assignment) => $this->formatAssignment($assignment))->values(),
@@ -63,16 +64,18 @@ class GradesController extends Controller
         DB::transaction(function () use ($validated, $section) {
             $assignment = GradeAssignment::create([
                 'section_id' => $section->id,
+                'school_id' => $section->school_id,
                 'title' => trim($validated['title']),
                 'kind' => $validated['kind'],
                 'max_score' => $validated['max_score'],
                 'due_date' => $validated['due_date'] ?? null,
             ]);
 
-            foreach ($section->students()->pluck('users.id') as $studentId) {
+            foreach ($section->students()->where('users.school_id', $section->school_id)->pluck('users.id') as $studentId) {
                 StudentAssignmentGrade::create([
                     'grade_assignment_id' => $assignment->id,
                     'student_id' => $studentId,
+                    'school_id' => $section->school_id,
                     'raw_score' => null,
                     'converted_score' => 0,
                     'submission_status' => 'not_submitted',
@@ -87,7 +90,7 @@ class GradesController extends Controller
     public function saveStudentGrades(Request $request, int $sectionId, int $studentId)
     {
         $section = $this->ownedSection($request, $sectionId);
-        abort_unless($section->students()->where('users.id', $studentId)->exists(), 404);
+        abort_unless((int) User::whereKey($studentId)->value('school_id') === (int) $section->school_id && $section->students()->where('users.id', $studentId)->where('users.school_id', $section->school_id)->exists(), 404);
 
         $validated = $request->validate([
             'grades' => ['required', 'array'],
@@ -96,7 +99,7 @@ class GradesController extends Controller
             'grades.*.submission_status' => ['required', 'in:submitted,not_submitted'],
         ]);
 
-        $assignments = GradeAssignment::query()->where('section_id', $section->id)->get()->keyBy('id');
+        $assignments = GradeAssignment::query()->where('section_id', $section->id)->where('school_id', $section->school_id)->get()->keyBy('id');
         $submittedIds = collect($validated['grades'])->pluck('assignment_id')->map(fn ($id) => (int) $id)->sort()->values();
         if ($submittedIds->all() !== $assignments->keys()->map(fn ($id) => (int) $id)->sort()->values()->all()) {
             throw ValidationException::withMessages(['grades' => 'Provide a grade and submission status for every class assignment.']);
@@ -120,6 +123,7 @@ class GradesController extends Controller
                         'raw_score' => $rawScore,
                         'converted_score' => $rawScore === null ? 0 : round(((float) $rawScore / (float) $assignment->max_score) * 100, 2),
                         'submission_status' => $item['submission_status'],
+                        'school_id' => $section->school_id,
                     ]
                 );
             }
@@ -134,17 +138,20 @@ class GradesController extends Controller
 
     private function ownedSection(Request $request, int $sectionId): ClassSection
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $section = ClassSection::findOrFail($sectionId);
-        abort_unless((int) $section->created_by === (int) $request->user()->id, 403, 'You do not have permission to manage this class gradebook.');
+        abort_unless((int) $section->created_by === (int) $request->user()->id && (int) $section->school_id === (int) $request->user()->school_id, 403, 'You do not have permission to manage this class gradebook.');
         return $section;
     }
 
     private function recalculateAverage(int $sectionId, int $studentId): void
     {
-        $assignmentCount = GradeAssignment::where('section_id', $sectionId)->count();
+        $schoolId = ClassSection::whereKey($sectionId)->value('school_id');
+        $assignmentCount = GradeAssignment::where('section_id', $sectionId)->where('school_id', $schoolId)->count();
         $average = $assignmentCount === 0 ? null : round(
             (float) StudentAssignmentGrade::query()
                 ->where('student_id', $studentId)
+                ->where('school_id', $schoolId)
                 ->whereHas('assignment', fn ($query) => $query->where('section_id', $sectionId))
                 ->with('assignment')
                 ->get()
@@ -156,7 +163,7 @@ class GradesController extends Controller
 
         StudentGradeSummary::updateOrCreate(
             ['section_id' => $sectionId, 'student_id' => $studentId],
-            ['overall_average' => $average]
+            ['overall_average' => $average, 'school_id' => $schoolId]
         );
     }
 

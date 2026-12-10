@@ -90,10 +90,10 @@ export default function SettingsInterface() {
       </div>
       
       <div className="mt-8 flex justify-end gap-4">
-        <button className="px-6 py-2 text-gray-600 font-medium hover:bg-gray-100 rounded-lg transition-colors">
+        <button className="px-6 py-2 bg-gray-100 hover:bg-gray-200 text-slate-700 font-medium rounded-lg transition-colors">
           Cancel
         </button>
-        <button className="px-6 py-2 bg-gradient-to-r from-rose-500 to-orange-500 text-white font-medium rounded-lg hover:from-rose-600 hover:to-orange-600 transition-colors shadow-sm">
+        <button className="px-6 py-2 bg-[#0099D8] hover:bg-[#007EB5] text-white font-medium rounded-lg transition-colors shadow-sm">
           Save
         </button>
       </div>

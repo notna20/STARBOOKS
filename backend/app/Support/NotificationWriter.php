@@ -10,12 +10,14 @@ class NotificationWriter
 {
     public static function send(int $userId, string $type, string $title, string $message, ?string $target = null): void
     {
-        AppNotification::create(['user_id' => $userId, 'type' => $type, 'title' => $title, 'message' => $message, 'target_route' => $target]);
+        $user = User::find($userId);
+        if (! $user?->school_id) return;
+        AppNotification::create(['user_id' => $userId, 'school_id' => $user->school_id, 'type' => $type, 'title' => $title, 'message' => $message, 'target_route' => $target]);
     }
 
     public static function toClassStudents(ClassSection $section, string $type, string $title, string $message, string $target, ?int $exceptUserId = null): void
     {
-        foreach ($section->students()->pluck('users.id') as $studentId) {
+        foreach ($section->students()->where('users.school_id', $section->school_id)->pluck('users.id') as $studentId) {
             if ((int) $studentId !== $exceptUserId) self::send((int) $studentId, $type, $title, $message, $target);
         }
     }

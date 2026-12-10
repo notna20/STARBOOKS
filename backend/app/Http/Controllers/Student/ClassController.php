@@ -11,15 +11,19 @@ class ClassController extends Controller
     /** List only the classes that the signed-in student is enrolled in. */
     public function index(Request $request)
     {
+        abort_if(! $request->user()->school_id, 403, 'Your account is not assigned to a school.');
         $classes = ClassSection::query()
-            ->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id))
+            ->where('class_sections.school_id', $request->user()->school_id)
+            ->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id)->where('users.school_id', $request->user()->school_id))
             ->with('creator:id,name')
             ->withCount(['modules', 'announcements'])
             ->orderBy('class_name')
-            ->get(['id', 'class_name', 'created_by'])
+            ->get(['id', 'class_name', 'created_by', 'theme_id', 'school_id'])
             ->map(fn (ClassSection $section) => [
                 'id' => $section->id,
                 'class_name' => $section->class_name,
+                'theme_id' => $section->theme_id ?: 'dost-cyan-navy',
+                'school_id' => $section->school_id,
                 'teacher_id' => $section->created_by,
                 'teacher_name' => $section->creator?->name,
                 'modules_count' => $section->modules_count,
@@ -43,6 +47,7 @@ class ClassController extends Controller
     {
         $section = $this->findEnrolledSection($request, $classId);
         $announcements = $section->announcements()
+            ->where('school_id', $section->school_id)
             ->where(function ($query) {
                 $query->whereNull('module_id')->orWhereHas('module', fn ($module) => $module->where('status', 'Approved'));
             })
@@ -62,6 +67,8 @@ class ClassController extends Controller
             'class' => [
                 'id' => $section->id,
                 'class_name' => $section->class_name,
+                'theme_id' => $section->theme_id ?: 'dost-cyan-navy',
+                'school_id' => $section->school_id,
                 'teacher_id' => $section->created_by,
                 'teacher_name' => $section->creator?->name,
             ],
@@ -74,7 +81,8 @@ class ClassController extends Controller
     {
         return ClassSection::query()
             ->whereKey($classId)
-            ->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id))
+            ->where('school_id', $request->user()->school_id)
+            ->whereHas('students', fn ($query) => $query->where('users.id', $request->user()->id)->where('users.school_id', $request->user()->school_id))
             ->with('creator:id,name')
             ->firstOrFail();
     }

@@ -25,7 +25,7 @@ class AuthController extends Controller
         }
 
         $user = $request->user();
-        if ($user->role === 'school_admin' && $user->status === 'Inactive') {
+        if (($user->role === 'school_admin' && $user->status === 'Inactive') || ($user->school_id && $user->schoolFolder?->status === 'Inactive')) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -38,7 +38,11 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return response()->json([
-            'user' => $user->only(['id', 'name', 'email', 'role']),
+            'user' => array_merge($user->only(['id', 'name', 'email', 'role']), [
+                'schoolId' => $user->school_id,
+                'schoolName' => $user->schoolFolder?->name ?? $user->school,
+                'schoolDomain' => $user->schoolFolder?->domain,
+            ]),
         ]);
     }
 

@@ -6,7 +6,7 @@ import {
 } from "../utils/moduleViewerUtils";
 
 // Defaults to Laravel /api/system-admin/modules; set VITE_USE_MODULES_API=false to use browser IndexedDB fallback.
-const USE_BACKEND_API = import.meta.env.VITE_USE_MODULES_API !== "false";
+export const USE_MODULES_BACKEND_API = import.meta.env.VITE_USE_MODULES_API !== "false";
 
 export const ALLOWED_MODULE_EXTENSIONS = [".pdf", ".ppt", ".pptx"];
 
@@ -25,7 +25,7 @@ export const GRADE_LEVELS = [
   "Grade 12",
 ];
 
-export const MODULE_STATUSES = ["Approved", "Pending Review", "Draft"];
+export const MODULE_STATUSES = ["Pending Review", "Approved", "Rejected", "Archived", "Draft"];
 
 export const SUBJECT_SUGGESTIONS = [
   "Mathematics",
@@ -56,6 +56,7 @@ const INITIAL_MODULES = [
     file_size: "4.2 MB",
     file_blob: createSamplePdfBlob("Grade 10 Science - Quarter 1: Earth and Space", "Science"),
     status: "Approved",
+    source_label: "DOST-STII",
     updated_at: "2026-11-20",
   },
   {
@@ -75,6 +76,7 @@ const INITIAL_MODULES = [
       description: "Interactive presentation on arithmetic and geometric sequences with visual graph slides.",
     }),
     status: "Approved",
+    source_label: "DOST-STII",
     updated_at: "2026-11-22",
   },
 ];
@@ -161,6 +163,13 @@ async function readLocalModules() {
     if (records.length === 0) {
       records = INITIAL_MODULES.map(toLocalModuleRecord);
       records.forEach((record) => store.add(record));
+      } else {
+        records = records.map((record) => {
+          if (record.status !== "Published") return record;
+          const normalized = { ...record, status: "Approved" };
+          store.put(normalized);
+          return normalized;
+        });
     }
   };
 
@@ -255,7 +264,7 @@ export function buildModuleFormData(payload, { isUpdate = false, slides = null }
 }
 
 export async function fetchModulesRequest() {
-  if (USE_BACKEND_API) {
+  if (USE_MODULES_BACKEND_API) {
     const data = await request("/api/system-admin/modules");
     return data.modules ?? data.data ?? [];
   }
@@ -280,7 +289,7 @@ export async function createModuleRequest(payload) {
     parsedSlides = createDefaultSlides(payload);
   }
 
-  if (USE_BACKEND_API) {
+  if (USE_MODULES_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
     const data = await request("/api/system-admin/modules", {
       method: "POST",
@@ -299,7 +308,8 @@ export async function createModuleRequest(payload) {
     file_size: file ? formatFileSize(file.size) : "1.0 MB",
     file_blob: file || null,
     slides: parsedSlides,
-    status: payload.status,
+    source_label: "DOST-STII",
+    status: "Pending Review",
     updated_at: new Date().toISOString().slice(0, 10),
   };
 
@@ -331,7 +341,7 @@ export async function updateModuleRequest(id, payload) {
     parsedSlides = createDefaultSlides(payload);
   }
 
-  if (USE_BACKEND_API) {
+  if (USE_MODULES_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
     const data = await request(`/api/system-admin/modules/${id}`, {
       method: "POST",
@@ -372,7 +382,7 @@ export async function updateModuleRequest(id, payload) {
 }
 
 export async function deleteModuleRequest(id) {
-  if (USE_BACKEND_API) {
+  if (USE_MODULES_BACKEND_API) {
     await request("/sanctum/csrf-cookie");
     return request(`/api/system-admin/modules/${id}`, { method: "DELETE" });
   }
@@ -381,4 +391,30 @@ export async function deleteModuleRequest(id) {
   releaseLocalModuleUrl(id);
   mockModulesStore = mockModulesStore.filter((mod) => mod.id !== id);
   return { deleted: true, id };
+}
+
+export async function updateModuleStatusRequest(id, status) {
+  if (USE_MODULES_BACKEND_API) {
+    await request("/sanctum/csrf-cookie");
+    const data = await request(`/api/system-admin/modules/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+    return data.module ?? data.data;
+  }
+
+  const records = await readLocalModules();
+  const module = records.find((item) => String(item.id) === String(id));
+  if (!module) throw new Error("Module not found in local storage.");
+
+  const updated = { ...module, status, updated_at: new Date().toISOString().slice(0, 10) };
+  await updateLocalModule(updated);
+  const moduleWithUrl = {
+    ...updated,
+    file_url: getLocalModuleUrl(updated.id, updated.file_blob),
+  };
+  mockModulesStore = mockModulesStore.map((item) =>
+    String(item.id) === String(id) ? moduleWithUrl : item,
+  );
+  return moduleWithUrl;
 }

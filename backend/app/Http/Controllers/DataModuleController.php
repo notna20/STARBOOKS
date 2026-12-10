@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DataModule;
+use App\Models\SystemActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,7 @@ class DataModuleController extends Controller
     public function index()
     {
         $modules = DataModule::query()
+            ->with('uploader:id,role')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
@@ -26,6 +28,7 @@ class DataModuleController extends Controller
     public function published()
     {
         $modules = DataModule::query()
+            ->with('uploader:id,role')
             ->where('status', 'Approved')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -80,6 +83,8 @@ class DataModuleController extends Controller
             'status' => 'Pending Review',
             'uploaded_by' => $request->user()->id,
         ]);
+        $module->load('uploader:id,role');
+        $this->recordActivity($request, "Uploaded new master module '{$module->title}'");
 
         return response()->json([
             'module' => $module->toModuleArray(),
@@ -95,7 +100,7 @@ class DataModuleController extends Controller
             'description' => ['nullable', 'string'],
             'grade_level' => ['nullable', 'string', 'max:50'],
             'subject' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['Approved', 'Pending Review', 'Draft'])],
+            'status' => ['nullable', Rule::in(['Approved', 'Pending Review', 'Rejected', 'Archived', 'Draft'])],
             'file' => ['nullable', 'file', 'max:51200', function ($attribute, $file, $fail) {
                 $this->validateModuleUpload($file, $fail);
             }],
@@ -121,6 +126,7 @@ class DataModuleController extends Controller
             }
         }
 
+        $previousStatus = $module->status;
         $module->title = $validated['title'];
         $module->description = $validated['description'] ?? '';
         if (! empty($validated['grade_level'])) {
@@ -136,13 +142,39 @@ class DataModuleController extends Controller
             $module->dost_cloud_url = $validated['dost_cloud_url'];
         }
         $module->save();
+        $module->load('uploader:id,role');
+
+        if ($previousStatus !== $module->status && in_array($module->status, ['Approved', 'Rejected'], true)) {
+            $action = strtolower($module->status === 'Approved' ? 'approved' : 'rejected');
+            $this->recordActivity($request, "DOST System Admin {$action} '{$module->title}'");
+        }
 
         return response()->json([
             'module' => $module->toModuleArray(),
         ]);
     }
 
-    public function destroy(int $id)
+    public function updateStatus(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['Approved', 'Pending Review', 'Rejected', 'Archived'])],
+        ]);
+
+        $module = DataModule::findOrFail($id);
+        $previousStatus = $module->status;
+        $module->status = $validated['status'];
+        $module->save();
+        $module->load('uploader:id,role');
+
+        if ($previousStatus !== $module->status && in_array($module->status, ['Approved', 'Rejected'], true)) {
+            $action = strtolower($module->status === 'Approved' ? 'approved' : 'rejected');
+            $this->recordActivity($request, "DOST System Admin {$action} '{$module->title}'");
+        }
+
+        return response()->json(['module' => $module->toModuleArray()]);
+    }
+
+    public function destroy(Request $request, int $id)
     {
         $module = DataModule::findOrFail($id);
 
@@ -150,9 +182,19 @@ class DataModuleController extends Controller
             Storage::disk('public')->delete($module->file_path);
         }
 
+        $moduleTitle = $module->title;
         $module->delete();
+        $this->recordActivity($request, "Deleted master module '{$moduleTitle}'");
 
         return response()->noContent();
+    }
+
+    private function recordActivity(Request $request, string $message): void
+    {
+        SystemActivityLog::create([
+            'actor_id' => $request->user()?->id,
+            'message' => $message,
+        ]);
     }
 
     public function download(Request $request, int $id)
